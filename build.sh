@@ -25,6 +25,42 @@ if ! command -v lb >/dev/null; then
   apt-get install -y live-build debootstrap
 fi
 
+# Check every package name in config/package-lists against Debian 13 (main,
+# contrib, non-free, non-free-firmware + updates + security). Names that do not
+# exist are removed and logged, so one wrong name cannot stop the whole build.
+# Uses a private apt state dir - the build host's own apt setup is not touched.
+CHK=/tmp/mintuos-aptcheck
+APTO=(-o "Dir::Etc::SourceList=$CHK/sources.list" -o "Dir::Etc::SourceParts=/nonexistent"
+      -o "Dir::State::Lists=$CHK/lists" -o "Dir::Cache=$CHK/cache" -o "Debug::NoLocking=1")
+prepare_check() {
+  [ -f "$CHK/ready" ] && return 0
+  [ -f /usr/share/keyrings/debian-archive-keyring.gpg ] || { echo "NOTE: no Debian keyring - skipping package name check"; return 1; }
+  mkdir -p "$CHK/lists/partial" "$CHK/cache/archives/partial"
+  local K=/usr/share/keyrings/debian-archive-keyring.gpg
+  cat > "$CHK/sources.list" <<EOF
+deb [signed-by=$K] http://deb.debian.org/debian trixie main contrib non-free non-free-firmware
+deb [signed-by=$K] http://deb.debian.org/debian trixie-updates main contrib non-free non-free-firmware
+deb [signed-by=$K] http://security.debian.org/debian-security trixie-security main contrib non-free non-free-firmware
+EOF
+  apt-get "${APTO[@]}" update -qq && touch "$CHK/ready"
+}
+check_package_lists() {
+  local report="$1"; : > "$report"
+  prepare_check || return 0
+  local f p
+  for f in config/package-lists/*.list.chroot; do
+    [ -f "$f" ] || continue
+    while read -r p; do
+      case "$p" in ''|'#'*) continue ;; esac
+      if ! apt-cache "${APTO[@]}" show "$p" >/dev/null 2>&1; then
+        echo "MISSING  $p  (in $(basename "$f")) - skipped" | tee -a "$report"
+        sed -i "/^[[:space:]]*$(printf '%s' "$p" | sed 's|[].[*^$/+]|\\&|g')[[:space:]]*\$/d" "$f"
+      fi
+    done < <(sed 's/\r$//' "$f")
+  done
+  [ -s "$report" ] || echo "all package names OK" | tee "$report"
+}
+
 build_one() {
   local ed="$1"
   local W="$WORK/$ed"
@@ -69,6 +105,11 @@ build_one() {
     \( -name '*.hook.*' -o -name '*.list.*' -o -path '*/bin/*' -o -path '*/sbin/*' -o -name '*.conf' -o -name '*.txt' -o -name '*.rules' -o -name '*.desktop' -o -name '*.service' -o -name '*.timer' -o -name '*.cfg' \) \
     -exec sed -i 's/\r$//' {} +
   chmod +x config/hooks/live/* 2>/dev/null || true
+
+  echo "=== Checking package names against Debian 13 ==="
+  check_package_lists "$W/missing-packages.txt"
+  mkdir -p config/includes.chroot/usr/share/mintuos
+  cp "$W/missing-packages.txt" config/includes.chroot/usr/share/mintuos/build-missing-packages.txt
   find config/includes.chroot -path '*/bin/*' -type f -exec chmod 755 {} + 2>/dev/null || true
 
   lb build 2>&1 | tee "$W/build.log"
