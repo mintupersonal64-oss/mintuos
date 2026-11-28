@@ -1,0 +1,469 @@
+#!/bin/bash
+# mintuos - the mintuOS Control Center
+# Run "mintuos" for the menu, or "mintuos help" for all commands.
+VERSION="1.0"
+EDITION="$(cat /etc/mintuos-edition 2>/dev/null || echo desktop)"
+PRIV_CONF=/etc/NetworkManager/conf.d/95-mintuos-privacy-mode.conf
+LOCKFILE=/run/mintuos-disklock
+
+c_ok=$'\e[32m'; c_bad=$'\e[31m'; c_dim=$'\e[2m'; c_b=$'\e[1m'; c_0=$'\e[0m'
+say()  { echo "${c_b}mintuos:${c_0} $*"; }
+ok()   { echo "  ${c_ok}[ON ]${c_0} $*"; }
+off()  { echo "  ${c_bad}[OFF]${c_0} $*"; }
+die()  { echo "${c_bad}mintuos: $*${c_0}" >&2; exit 1; }
+real_user() { echo "${SUDO_USER:-$USER}"; }
+real_home() { getent passwd "$(real_user)" | cut -d: -f6; }
+active() { systemctl is-active --quiet "$1"; }
+
+# Commands that change the system re-run themselves with sudo
+case "${1:-menu}" in
+  help|-h|--help|version|status|menu) ;;
+  *) [ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@" ;;
+esac
+
+# ------------------------------------------------------------------ status
+cmd_status() {
+  . /etc/os-release
+  echo "${c_b}$PRETTY_NAME${c_0}   kernel $(uname -r)   up $(uptime -p | sed 's/up //')"
+  echo
+  echo "${c_b}Protection${c_0}"
+  if sudo -n ufw status 2>/dev/null | grep -q 'Status: active' || systemctl is-enabled --quiet ufw; then ok "Firewall (ufw)"; else off "Firewall (ufw)"; fi
+  active apparmor   && ok "AppArmor"            || off "AppArmor"
+  active fail2ban   && ok "fail2ban"            || off "fail2ban"
+  active auditd     && ok "Audit log (auditd)"  || off "Audit log (auditd)"
+  systemctl is-enabled --quiet unattended-upgrades && ok "Automatic security updates" || off "Automatic security updates"
+  active clamav-freshclam && ok "Antivirus signatures (ClamAV)" || off "Antivirus signatures (ClamAV)"
+  [ -f "$PRIV_CONF" ] && ok "Privacy mode (random MAC per connection)" || off "Privacy mode   ${c_dim}(mintuos privacy on)${c_0}"
+  sudo -n nft list table inet mintuos_anonsurf >/dev/null 2>&1 && ok "AnonSurf (all traffic via Tor)" || off "AnonSurf       ${c_dim}(mintuos anonsurf start)${c_0}"
+  active tor        && ok "Tor service"        || off "Tor service    ${c_dim}(mintuos privacy on)${c_0}"
+  active usbguard   && ok "USB lock"            || off "USB lock       ${c_dim}(mintuos usb-lock on)${c_0}"
+  { grep -qw forensic /proc/cmdline || [ -e "$LOCKFILE" ]; } && ok "Disk lock (read-only disks)" || off "Disk lock      ${c_dim}(mintuos disk-lock on)${c_0}"
+  echo
+  echo "${c_b}System${c_0}"
+  local up; up=$(apt list --upgradable 2>/dev/null | grep -c upgradable)
+  echo "  Updates waiting : $up   ${c_dim}(mintuos update)${c_0}"
+  echo "  Last snapshot   : $(timeshift --list 2>/dev/null | awk '/^[0-9]+ +>/{l=$3" "$4} END{print (l?l:"none")}')"
+  echo "  Disk /          : $(df -h / | awk 'NR==2{print $3" used of "$2" ("$5")"}')"
+  echo "  Memory          : $(free -h | awk '/Mem:/{print $3" used of "$2}')"
+}
+
+# ------------------------------------------------------------------ update (with safety snapshot)
+cmd_snapshot() {
+  case "${1:-list}" in
+    create)  timeshift --create --comments "${2:-manual (mintuos)}" --tags D ;;
+    list)    timeshift --list ;;
+    restore) timeshift --restore ;;
+    delete)  timeshift --delete ;;
+    *) die "usage: mintuos snapshot create|list|restore|delete" ;;
+  esac
+}
+cmd_update() {
+  say "taking a safety snapshot first (undo with: mintuos snapshot restore)"
+  timeshift --create --comments "before update $(date +%F)" --tags D >/dev/null 2>&1 \
+    && echo "  snapshot ok" || echo "  ${c_dim}snapshot skipped (run 'sudo timeshift-gtk' or 'mintuos snapshot create' once to set it up)${c_0}"
+  say "updating system packages"
+  apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y full-upgrade && apt-get -y autoremove
+  command -v flatpak >/dev/null && { say "updating Flatpak apps"; flatpak update -y --noninteractive; }
+  command -v freshclam >/dev/null && ! active clamav-freshclam && freshclam --quiet
+  [ -f /run/reboot-required ] && say "restart needed to finish: sudo reboot" || say "up to date"
+}
+
+# ------------------------------------------------------------------ security scan
+cmd_scan() {
+  local home; home=$(real_home)
+  local rep="$home/mintuos-scan-$(date +%F-%H%M).txt"
+  say "security scan - report: $rep"
+  {
+    echo "== mintuOS security scan $(date) =="
+    echo; echo "== Lynis (hardening score) =="; lynis audit system --quick --no-colors 2>&1 | grep -E 'Hardening index|Warning|Suggestion' | head -n 60
+    echo; echo "== rkhunter (rootkits) ==";      rkhunter --check --sk --rwo 2>&1
+    echo; echo "== chkrootkit ==";               chkrootkit -q 2>&1
+    echo; echo "== ClamAV (viruses in $home) =="; clamscan -ri --no-summary "$home" 2>&1 || true
+    echo; echo "== Listening network ports ==";  ss -tulpn
+    echo; echo "== Failed logins (24h) ==";       journalctl --since -24h -q _COMM=sshd 2>/dev/null | grep -i 'fail' | tail -n 20
+  } | tee "$rep"
+  chown "$(real_user)": "$rep"
+  say "done - report saved to $rep"
+}
+
+# ------------------------------------------------------------------ firewall
+cmd_firewall() {
+  case "${1:-status}" in
+    on)     ufw --force enable ;;
+    off)    ufw disable; say "firewall is OFF - turn it back on with: mintuos firewall on" ;;
+    status) ufw status verbose ;;
+    allow)  [ -n "${2:-}" ] || die "usage: mintuos firewall allow <port>[/tcp|udp]"; ufw allow "$2" ;;
+    deny)   [ -n "${2:-}" ] || die "usage: mintuos firewall deny <port>"; ufw deny "$2" ;;
+    *) die "usage: mintuos firewall on|off|status|allow <port>|deny <port>" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ privacy
+cmd_privacy() {
+  case "${1:-status}" in
+    on)
+      printf '[connection]\nwifi.cloned-mac-address=random\nethernet.cloned-mac-address=random\n' > "$PRIV_CONF"
+      systemctl enable --now tor
+      nmcli general reload conf 2>/dev/null; nmcli networking off; sleep 1; nmcli networking on
+      say "privacy mode ON: new random MAC on every connection, Tor running."
+      echo "  Run any program through Tor:  mintuos anon <program>   e.g.  mintuos anon curl https://check.torproject.org" ;;
+    off)
+      rm -f "$PRIV_CONF"; systemctl disable --now tor
+      nmcli general reload conf 2>/dev/null; nmcli networking off; sleep 1; nmcli networking on
+      say "privacy mode OFF (Wi-Fi still uses a different stable MAC per network)" ;;
+    status) [ -f "$PRIV_CONF" ] && echo "privacy mode: ON" || echo "privacy mode: OFF" ;;
+    *) die "usage: mintuos privacy on|off|status" ;;
+  esac
+}
+cmd_anon() {
+  [ $# -gt 0 ] || die "usage: mintuos anon <program> [args]"
+  active tor || die "Tor is off - run: mintuos privacy on"
+  # drop root again: the program runs as the normal user
+  exec sudo -u "$(real_user)" torsocks "$@"
+}
+
+# ------------------------------------------------------------------ AnonSurf: whole system through Tor
+LAN4="10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16"
+cmd_anonsurf() {
+  case "${1:-status}" in
+    start)
+      systemctl restart tor || die "Tor did not start"
+      for i in $(seq 1 30); do ss -ltn | grep -q '127.0.0.1:9040' && break; sleep 1; done
+      nft delete table inet mintuos_anonsurf 2>/dev/null
+      nft -f - <<EOF || die "could not load firewall rules"
+table inet mintuos_anonsurf {
+  chain nat_out {
+    type nat hook output priority -100;
+    meta skuid "debian-tor" return
+    ip daddr 127.0.0.0/8 return
+    ip daddr 10.192.0.0/10 meta l4proto tcp redirect to :9040
+    udp dport 53 redirect to :5353
+    tcp dport 53 redirect to :9040
+    ip daddr { $LAN4 } return
+    meta l4proto tcp redirect to :9040
+  }
+  chain filter_out {
+    type filter hook output priority 0; policy drop;
+    oifname "lo" accept
+    meta skuid "debian-tor" accept
+    ct state established,related accept
+    meta nfproto ipv6 drop
+    ip daddr { $LAN4 } accept
+  }
+}
+EOF
+      say "AnonSurf ON: ALL traffic now goes through Tor. IPv6 and non-Tor UDP are blocked (no leaks)."
+      echo "  Check:  curl https://check.torproject.org/api/ip      New identity:  mintuos anonsurf change" ;;
+    stop)
+      nft delete table inet mintuos_anonsurf 2>/dev/null
+      [ -f "$PRIV_CONF" ] || systemctl stop tor    # privacy mode still needs Tor
+      say "AnonSurf OFF: normal internet" ;;
+    change)
+      local ck; ck=$(od -An -tx1 /run/tor/control.authcookie 2>/dev/null | tr -d ' \n')
+      [ -n "$ck" ] || die "Tor is not running"
+      printf 'AUTHENTICATE %s\r\nSIGNAL NEWNYM\r\nQUIT\r\n' "$ck" | nc -q 2 127.0.0.1 9051 | grep -q '250 OK' \
+        && say "new Tor identity (new circuits for new connections)" || die "could not change identity" ;;
+    status)
+      if nft list table inet mintuos_anonsurf >/dev/null 2>&1; then
+        echo "AnonSurf: ON"; curl -s --max-time 20 https://check.torproject.org/api/ip; echo
+      else echo "AnonSurf: OFF"; fi ;;
+    *) die "usage: mintuos anonsurf start|stop|change|status" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ sandbox (Parrot/BugTraq style)
+cmd_sandbox() {
+  local mode="safe"
+  [ "${1:-}" = "--malware" ] && { mode="malware"; shift; }
+  [ $# -gt 0 ] || die "usage: mintuos sandbox [--malware] <program> [args]   |   mintuos sandbox all on|off"
+  if [ "$1" = all ]; then
+    case "${2:-}" in
+      on)  firecfg && say "browsers, mail, PDF and media apps now always start sandboxed (firejail)" ;;
+      off) firecfg --clean && say "automatic sandboxing removed" ;;
+      *) die "usage: mintuos sandbox all on|off" ;;
+    esac; return
+  fi
+  local u; u=$(real_user)
+  if [ "$mode" = malware ]; then
+    say "malware lab: NO network, empty private home, no sound/camera, no root - nothing is kept afterwards"
+    exec sudo -u "$u" firejail --net=none --private --private-tmp --nosound --novideo --no3d --nogroups --nonewprivs --noroot --caps.drop=all --seccomp "$@"
+  else
+    say "sandboxed: $1 cannot see your files outside Downloads, cannot gain privileges"
+    exec sudo -u "$u" firejail --whitelist="~/Downloads" --private-tmp --nonewprivs --noroot --caps.drop=all --seccomp "$@"
+  fi
+}
+
+# ------------------------------------------------------------------ encrypted persistence on the live USB
+cmd_persistence() {
+  local dev="${1:-}"
+  [ -b "$dev" ] || die "usage: mintuos persistence /dev/sdX   (X = the mintuOS USB stick, see: lsblk)"
+  lsblk -no LABEL "$dev" | grep -qi mintuos || die "$dev does not look like a mintuOS USB stick (no mintuOS label found)"
+  lsblk -o NAME,SIZE,LABEL,FSTYPE "$dev"
+  echo
+  echo "This adds an ENCRYPTED partition in the free space of $dev so the live system can keep"
+  echo "your files, settings and installed tools. The mintuOS system on the stick is not touched."
+  read -rp "Type YES to continue: " a; [ "$a" = YES ] || die "cancelled"
+  echo ',,L' | sfdisk --append --no-reread "$dev" || die "could not add a partition (no free space?)"
+  partprobe "$dev"; sleep 2
+  local part; part=$(lsblk -lnpo NAME,TYPE "$dev" | awk '$2=="part"{p=$1} END{print p}')
+  say "encrypting $part - choose a strong passphrase (you type it at every boot)"
+  cryptsetup luksFormat --type luks2 "$part" || die "encryption failed"
+  cryptsetup open "$part" mintuos_persist || die "could not open"
+  mkfs.ext4 -q -L persistence /dev/mapper/mintuos_persist
+  mkdir -p /mnt/mintuos_persist && mount /dev/mapper/mintuos_persist /mnt/mintuos_persist
+  echo "/ union" > /mnt/mintuos_persist/persistence.conf
+  umount /mnt/mintuos_persist; cryptsetup close mintuos_persist
+  say "done. Boot the stick and choose 'mintuOS Live (encrypted persistence)'."
+}
+
+# ------------------------------------------------------------------ USB lock
+cmd_usblock() {
+  case "${1:-status}" in
+    on)
+      say "allowing the USB devices plugged in NOW (keyboard, mouse, ...) and blocking every new one"
+      usbguard generate-policy > /etc/usbguard/rules.conf
+      chmod 600 /etc/usbguard/rules.conf
+      systemctl enable --now usbguard
+      echo "  Allow a new device later:  sudo usbguard list-devices  then  sudo usbguard allow-device <id> -p" ;;
+    off)    systemctl disable --now usbguard; say "USB lock OFF" ;;
+    status) active usbguard && { echo "USB lock: ON"; usbguard list-devices; } || echo "USB lock: OFF" ;;
+    *) die "usage: mintuos usb-lock on|off|status" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ forensics
+cmd_disklock() {
+  local rootdisk; rootdisk=$(lsblk -no PKNAME "$(findmnt -no SOURCE /)" 2>/dev/null | head -n1)
+  case "${1:-status}" in
+    on)
+      touch "$LOCKFILE"
+      for d in $(lsblk -dnro NAME,TYPE | awk '$2=="disk"{print $1}'); do
+        [ "$d" = "$rootdisk" ] && continue
+        for p in $(lsblk -nro NAME "/dev/$d"); do blockdev --setro "/dev/$p"; done
+      done
+      say "disk lock ON: all disks except the system disk${rootdisk:+ ($rootdisk)} are read-only, and so is every disk plugged in from now on."
+      echo "  Lasts until reboot or 'mintuos disk-lock off'. Plug evidence drives in AFTER turning this on." ;;
+    off)
+      rm -f "$LOCKFILE"
+      say "disk lock OFF for new disks. Already-locked disks: sudo blockdev --setrw /dev/<disk>" ;;
+    status)
+      lsblk -o NAME,SIZE,RO,TYPE,MOUNTPOINTS ;;
+    *) die "usage: mintuos disk-lock on|off|status" ;;
+  esac
+}
+cmd_evidence() {
+  local dev="${1:-}" case="${2:-}"
+  [ -b "$dev" ] && [ -n "$case" ] || die "usage: mintuos evidence /dev/sdX <case-name>"
+  [ "$(blockdev --getro "$dev")" = 1 ] || die "$dev is writable - run 'mintuos disk-lock on' (or boot Forensic Mode) and re-plug it first"
+  local dir; dir="$(real_home)/Evidence/$case"
+  mkdir -p "$dir"
+  say "imaging $dev -> $dir/$(basename "$dev").dd  (SHA-256 verified)"
+  { echo "Case: $case"; echo "Examiner: $(real_user)"; echo "Host: $(hostname)"; echo "Started: $(date -Is)"
+    lsblk -o NAME,SIZE,MODEL,SERIAL "$dev"; } > "$dir/case-info.txt"
+  dc3dd if="$dev" of="$dir/$(basename "$dev").dd" hash=sha256 log="$dir/dc3dd.log" || die "imaging failed - see $dir/dc3dd.log"
+  echo "Finished: $(date -Is)" >> "$dir/case-info.txt"
+  chown -R "$(real_user)": "$(real_home)/Evidence"
+  say "done. Hash is in $dir/dc3dd.log - open the image in Autopsy (read-only)."
+}
+
+# ------------------------------------------------------------------ panic button
+cmd_panic() {
+  case "${1:-on}" in
+    on)  nmcli networking off; loginctl lock-sessions 2>/dev/null
+         say "PANIC: all networking cut and screen locked. Restore with: mintuos panic off" ;;
+    off) nmcli networking on; say "networking restored" ;;
+    *) die "usage: mintuos panic [on|off]" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ app bundles
+flat() { flatpak install -y --noninteractive flathub "$@"; }
+cmd_bundle() {
+  local name="${1:-list}"
+  if [ "$EDITION" = server ] && [[ "$name" =~ ^(windows|android|gaming|creative|light-desktop|kali-full)$ ]]; then
+    die "the '$name' bundle needs the Desktop edition"
+  fi
+  case "$name" in
+    list) cat <<'EOF'
+Bundles (mintuos bundle install-name):
+  windows         Run Windows programs: Wine + Winetricks + Bottles
+  android         Run Android apps: Waydroid (needs the Wayland session)
+  gaming          Steam, Lutris, Heroic (Epic/GOG)
+  dev             Programming: compilers, Python, Node.js, VS Code, Git tools
+  virtualization  Virtual machines: QEMU/KVM + Virtual Machine Manager
+  creative        GIMP, Inkscape, Krita, Kdenlive, OBS Studio, Audacity, Blender
+  office-extra    OnlyOffice (best MS Office compatibility), Zoom, Teams-for-Linux
+  server-tools    Nginx, PostgreSQL, Cockpit web admin (port 9090)
+  light-desktop   XFCE: a light desktop for old/slow PCs (pick it at the login screen)
+Security toolboxes:
+  kali-full       Kali's large toolset (kali-linux-large, ~600 tools) from the Kali repo
+  blackarch       BlackArch (3000+ tools) in an isolated container - nothing mixes with mintuOS
+  mobile          Android testing: adb, fastboot, scrcpy + how to put Kali NetHunter on a phone
+EOF
+      ;;
+    light-desktop)
+      apt-get install -y xfce4 xfce4-goodies
+      say "log out, then pick 'Xfce Session' at the login screen (bottom left)." ;;
+    kali-full)
+      grep -rqs kali /etc/apt/sources.list.d/ || die "Kali repository not configured (Desktop edition only)"
+      echo "This installs ~600 tools (about 15-20 GB). Debian stays the base; packages that need"
+      echo "newer Kali libraries are skipped. Take a snapshot first: mintuos snapshot create"
+      read -rp "Continue? [y/N] " a; [[ "$a" =~ ^[yY] ]] || die "cancelled"
+      apt-get update
+      apt-get install -y kali-linux-large || {
+        say "the full metapackage could not be installed in one go - installing its tools one by one"
+        apt-cache depends kali-linux-large 2>/dev/null | awk '/Depends|Recommends/{print $2}' | grep -v '^<' | sort -u |
+          while read -r p; do apt-get install -y "$p" >/dev/null 2>&1 && echo "  OK   $p" || echo "  skip $p"; done
+      } ;;
+    blackarch)
+      apt-get install -y distrobox podman
+      local u; u=$(real_user)
+      sudo -u "$u" distrobox create --yes --name blackarch --image docker.io/blackarchlinux/blackarch:latest || die "container create failed"
+      sudo -u "$u" distrobox enter blackarch -- sudo pacman -Syu --noconfirm
+      cat <<'EOF'
+BlackArch is ready (isolated container, your home folder is shared).
+  Enter it:                 distrobox enter blackarch
+  Install a category:       sudo pacman -S blackarch-webapp     (list: pacman -Sg | grep blackarch)
+  Install ALL 3000+ tools:  sudo pacman -S blackarch             (very large, 50+ GB)
+  Remove it again:          distrobox rm blackarch
+EOF
+      ;;
+    mobile)
+      apt-get install -y adb fastboot scrcpy heimdall-flash apktool
+      cat <<'EOF'
+Android tools installed: adb, fastboot, scrcpy (phone screen on the PC), heimdall (Samsung), apktool.
+Kali NetHunter (pentest tools ON the phone):
+  1. Check your phone model at  https://www.kali.org/get-kali/#kali-mobile
+  2. Unlock the bootloader:     adb reboot bootloader ; fastboot flashing unlock   (erases the phone)
+  3. Root it (Magisk), then flash the NetHunter zip for your model from the Magisk app.
+  NetHunter Rootless (no root, fewer features) installs from the NetHunter Store app.
+EOF
+      ;;
+    windows)
+      dpkg --add-architecture i386; apt-get update
+      apt-get install -y wine wine32 wine64 winetricks fonts-wine
+      flat com.usebottles.bottles
+      say "Windows apps: double-click a .exe, or open Bottles for games/programs needing setup." ;;
+    android)
+      say "adding the official Waydroid repository (repo.waydro.id)"
+      curl -fsSL https://repo.waydro.id/waydroid.gpg -o /usr/share/keyrings/waydroid.gpg || die "could not download Waydroid key"
+      echo "deb [signed-by=/usr/share/keyrings/waydroid.gpg] https://repo.waydro.id/ trixie main" > /etc/apt/sources.list.d/waydroid.list
+      apt-get update && apt-get install -y waydroid || die "Waydroid install failed"
+      waydroid init
+      systemctl enable --now waydroid-container
+      say "Android ready: open 'Waydroid' from the start menu (log in to a Plasma (Wayland) session)." ;;
+    gaming)   flat com.valvesoftware.Steam net.lutris.Lutris com.heroicgameslauncher.hgl ;;
+    dev)
+      apt-get install -y build-essential gdb cmake python3-pip python3-venv pipx nodejs npm default-jdk golang git-lfs
+      flat com.visualstudio.code ;;
+    virtualization)
+      apt-get install -y qemu-system-x86 qemu-utils libvirt-daemon-system virt-manager ovmf swtpm
+      usermod -aG libvirt,kvm "$(real_user)"
+      say "log out and in again, then open 'Virtual Machine Manager'." ;;
+    creative) flat org.gimp.GIMP org.inkscape.Inkscape org.kde.krita org.kde.kdenlive com.obsproject.Studio org.audacityteam.Audacity org.blender.Blender ;;
+    office-extra) flat org.onlyoffice.desktopeditors us.zoom.Zoom com.github.IsmaelMartinez.teams_for_linux ;;
+    server-tools)
+      apt-get install -y nginx postgresql cockpit
+      ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 9090/tcp
+      say "Cockpit web admin: https://$(hostname -I | awk '{print $1}'):9090" ;;
+    *) die "unknown bundle '$name' - see: mintuos bundle list" ;;
+  esac
+}
+
+# ------------------------------------------------------------------ report
+cmd_report() {
+  local f; f="$(real_home)/mintuos-report-$(date +%F).txt"
+  { cmd_status; echo; echo "== Users with sudo =="; getent group sudo
+    echo; echo "== Listening ports =="; ss -tulpn
+    echo; echo "== Failed services =="; systemctl --failed --no-legend
+    echo; echo "== Last logins =="; last -n 10; } | sed 's/\x1b\[[0-9;]*m//g' > "$f"
+  chown "$(real_user)": "$f"; say "report saved: $f"
+}
+
+# ------------------------------------------------------------------ menu
+cmd_menu() {
+  command -v whiptail >/dev/null || { cmd_help; exit 0; }
+  while true; do
+    local ch
+    ch=$(whiptail --title "mintuOS Control Center $VERSION ($EDITION)" --menu "Choose an action" 22 72 14 \
+      status   "Show protection & system status" \
+      update   "Update everything (safety snapshot first)" \
+      scan     "Full security scan (viruses, rootkits, hardening)" \
+      firewall "Firewall status" \
+      privacy  "Privacy mode on/off (random MAC + Tor)" \
+      anonsurf "AnonSurf on/off (whole system through Tor)" \
+      usblock  "USB lock on/off (block unknown USB devices)" \
+      disklock "Disk lock on/off (forensic read-only)" \
+      snapshot "List / restore system snapshots" \
+      bundles  "Install app bundles (Windows, Android, gaming...)" \
+      panic    "PANIC: cut network + lock screen" \
+      report   "Save a system report to your home folder" \
+      quit     "Exit" 3>&1 1>&2 2>&3) || break
+    clear
+    case "$ch" in
+      status)   cmd_status ;;
+      update)   sudo "$0" update ;;
+      scan)     sudo "$0" scan ;;
+      firewall) sudo "$0" firewall status ;;
+      privacy)  if [ -f "$PRIV_CONF" ]; then sudo "$0" privacy off; else sudo "$0" privacy on; fi ;;
+      anonsurf) if sudo nft list table inet mintuos_anonsurf >/dev/null 2>&1; then sudo "$0" anonsurf stop; else sudo "$0" anonsurf start; fi ;;
+      usblock)  if active usbguard; then sudo "$0" usb-lock off; else sudo "$0" usb-lock on; fi ;;
+      disklock) if [ -e "$LOCKFILE" ]; then sudo "$0" disk-lock off; else sudo "$0" disk-lock on; fi ;;
+      snapshot) sudo "$0" snapshot list ;;
+      bundles)  "$0" bundle list; read -rp "Bundle to install (empty = none): " b; [ -n "$b" ] && sudo "$0" bundle "$b" ;;
+      panic)    sudo "$0" panic ;;
+      report)   sudo "$0" report ;;
+      quit)     break ;;
+    esac
+    read -rp $'\nPress Enter to go back to the menu...' _
+  done
+}
+
+cmd_help() { cat <<EOF
+mintuos $VERSION - mintuOS Control Center ($EDITION edition)
+
+  mintuos                          menu
+  mintuos status                   protection + system overview
+  mintuos update                   snapshot, then update system + apps
+  mintuos scan                     virus / rootkit / hardening scan with report
+  mintuos firewall on|off|status|allow <port>|deny <port>
+  mintuos privacy on|off|status    random MAC per connection + Tor
+  mintuos anon <program>           run a program through Tor
+  mintuos anonsurf start|stop|change|status   whole system through Tor (no leaks)
+  mintuos sandbox <program>        run a program locked in a sandbox (firejail)
+  mintuos sandbox --malware <prog> malware lab: no network, throw-away home
+  mintuos sandbox all on|off       always sandbox browsers, mail, PDF, media apps
+  mintuos persistence /dev/sdX     encrypted persistence on the live USB stick
+  mintuos usb-lock on|off|status   block USB devices that were not plugged in
+  mintuos disk-lock on|off|status  make disks read-only (forensics)
+  mintuos evidence /dev/sdX case   forensic disk image with SHA-256 log
+  mintuos snapshot create|list|restore|delete
+  mintuos bundle list | <name>     windows, android, gaming, dev, virtualization, ...
+  mintuos panic [off]              cut all networking + lock the screen
+  mintuos report                   save a system report to your home folder
+EOF
+}
+
+sub="${1:-menu}"; shift 2>/dev/null || true
+case "$sub" in
+  menu)        cmd_menu ;;
+  status)      cmd_status ;;
+  update)      cmd_update ;;
+  scan)        cmd_scan ;;
+  firewall)    cmd_firewall "$@" ;;
+  privacy)     cmd_privacy "$@" ;;
+  anon)        cmd_anon "$@" ;;
+  anonsurf)    cmd_anonsurf "$@" ;;
+  sandbox)     cmd_sandbox "$@" ;;
+  persistence) cmd_persistence "$@" ;;
+  usb-lock)    cmd_usblock "$@" ;;
+  disk-lock)   cmd_disklock "$@" ;;
+  evidence)    cmd_evidence "$@" ;;
+  snapshot)    cmd_snapshot "$@" ;;
+  bundle)      cmd_bundle "$@" ;;
+  panic)       cmd_panic "$@" ;;
+  report)      cmd_report ;;
+  version)     echo "mintuos $VERSION ($EDITION)" ;;
+  help|-h|--help) cmd_help ;;
+  *) cmd_help; exit 1 ;;
+esac

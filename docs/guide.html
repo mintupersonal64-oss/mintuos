@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>mintuOS Guide</title>
+<style>
+@page { size: A4; margin: 14mm 14mm 16mm 14mm; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+:root { --ink:#14202b; --mute:#4c5d6c; --brand:#0e9f82; --brand2:#0e7490; --dark:#0b1220; --line:#d6e0e6; --soft:#f2f7f6; --warn:#fff4e0; --warnb:#c47a00; --bad:#c0392b; }
+body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.3pt; line-height: 1.5; color: var(--ink); margin: 0; }
+h1 { font-size: 21pt; margin: 0 0 4px; color: var(--dark); }
+h2 { font-size: 14.5pt; margin: 18px 0 8px; color: var(--dark); padding-bottom: 4px; border-bottom: 2.5px solid var(--brand); page-break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 14px 0 5px; color: var(--brand2); page-break-after: avoid; }
+p { margin: 5px 0; } ul, ol { margin: 5px 0 8px; padding-left: 20px; } li { margin: 2px 0; }
+code { font-family: Consolas, monospace; font-size: 9.2pt; background: #e8f1ef; color: #0b4f45; padding: 0 4px; border-radius: 3px; }
+pre { font-family: Consolas, monospace; font-size: 8.9pt; background: var(--dark); color: #dff7ef; padding: 9px 12px; border-radius: 6px; margin: 6px 0 10px; white-space: pre-wrap; page-break-inside: avoid; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 12px; font-size: 9.2pt; }
+th, td { border: 1px solid var(--line); padding: 4px 7px; text-align: left; vertical-align: top; }
+th { background: var(--dark); color: #fff; font-weight: 600; }
+tr:nth-child(even) td { background: #f7fafa; } tr { page-break-inside: avoid; }
+.y { color: #0e8a5f; font-weight: 700; } .n { color: var(--bad); font-weight: 700; } .p { color: #b26b00; font-weight: 600; }
+.chapter { page-break-before: always; }
+.kicker { color: var(--brand); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: 8.5pt; }
+.note { background: var(--warn); border-left: 4px solid var(--warnb); padding: 6px 11px; margin: 8px 0; border-radius: 0 5px 5px 0; page-break-inside: avoid; }
+.tip { background: var(--soft); border-left: 4px solid var(--brand); padding: 6px 11px; margin: 8px 0; border-radius: 0 5px 5px 0; page-break-inside: avoid; }
+.fig { margin: 8px 0 4px; page-break-inside: avoid; }
+.cap { font-size: 8.6pt; color: var(--mute); margin: 3px 0 12px; text-align: center; font-style: italic; }
+.cols { display: flex; gap: 12px; } .cols > div { flex: 1; min-width: 0; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; page-break-inside: avoid; background: #fff; }
+.card h4 { margin: 0 0 3px; font-size: 10.3pt; color: var(--dark); }
+.card p { font-size: 9.3pt; color: var(--mute); margin: 0; }
+.steps { counter-reset: s; list-style: none; padding-left: 0; }
+.steps > li { counter-increment: s; position: relative; padding-left: 32px; margin: 7px 0; page-break-inside: avoid; }
+.steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; font-size: 9.5pt; text-align: center; line-height: 22px; }
+
+/* ---------- cover ---------- */
+.cover { height: 267mm; margin: -14mm -14mm 0; padding: 30mm 22mm; background: var(--dark) url("{{WALL}}") center/cover no-repeat; color: #e8fff8; display: flex; flex-direction: column; justify-content: flex-end; page-break-after: always; position: relative; }
+.cover .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,9,15,0) 35%, rgba(5,9,15,.92) 70%); }
+.cover > * { position: relative; }
+.cover img { width: 64px; margin-bottom: 14px; }
+.cover .k { color: #2ee6b0; letter-spacing: .2em; font-weight: 700; font-size: 9.5pt; text-transform: uppercase; }
+.cover h1 { color: #fff; font-size: 34pt; margin: 6px 0 8px; line-height: 1.1; }
+.cover .sub { font-size: 12.5pt; color: #b9e9dc; max-width: 150mm; }
+.cover .meta { margin-top: 22px; font-size: 9.5pt; color: #8fc9b9; }
+
+/* ---------- screen mockups ---------- */
+.screen { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 8px; overflow: hidden; border: 6px solid #1d2733; box-shadow: 0 3px 10px rgba(0,0,0,.25); font-family: "Segoe UI", Arial, sans-serif; }
+.wall { background: #0b1a26 url("{{WALL}}") center/cover no-repeat; }
+.taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 7.5%; background: rgba(20,28,38,.93); display: flex; align-items: center; padding: 0 1.2%; gap: 1.1%; border-top: 1px solid rgba(255,255,255,.08); }
+.taskbar .start { width: 3.4%; aspect-ratio: 1; border-radius: 5px; background: rgba(46,230,176,.18); display: flex; align-items: center; justify-content: center; }
+.taskbar .start img { width: 75%; }
+.taskbar .ti { width: 2.6%; aspect-ratio: 1; border-radius: 4px; }
+.taskbar .ti.act { box-shadow: inset 0 -2px 0 #2ee6b0; }
+.taskbar .search { width: 17%; height: 56%; border-radius: 4px; background: rgba(255,255,255,.08); color: #9fb3c2; font-size: 6.5pt; display: flex; align-items: center; padding-left: 1%; }
+.taskbar .tray { margin-left: auto; color: #dfe9f0; font-size: 6.5pt; display: flex; gap: 8px; align-items: center; }
+.menu { position: absolute; left: 1%; bottom: 8.5%; width: 37%; height: 74%; background: rgba(24,33,45,.97); border-radius: 8px; border: 1px solid rgba(255,255,255,.1); color: #e6eef4; font-size: 6.4pt; display: flex; flex-direction: column; overflow: hidden; }
+.menu .top { display: flex; align-items: center; gap: 6px; padding: 7px 9px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.menu .av { width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(135deg,#2ee6b0,#0e7490); }
+.menu .sbox { margin-left: auto; width: 55%; height: 15px; background: rgba(255,255,255,.08); border-radius: 4px; color: #93a7b6; padding-left: 5px; line-height: 15px; }
+.menu .body { display: flex; flex: 1; }
+.menu .cats { width: 42%; border-right: 1px solid rgba(255,255,255,.06); padding: 5px 0; }
+.menu .cats div { padding: 3.5px 9px; } .menu .cats .on { background: rgba(46,230,176,.16); border-left: 2px solid #2ee6b0; }
+.menu .apps { flex: 1; padding: 5px 0; } .menu .apps div { padding: 3.5px 9px; display: flex; gap: 6px; align-items: center; }
+.menu .apps i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.menu .foot { display: flex; justify-content: space-between; padding: 5px 9px; border-top: 1px solid rgba(255,255,255,.08); color: #9fb3c2; }
+.win { position: absolute; background: #f5f7f9; border-radius: 6px; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.45); font-size: 6.3pt; color: #1f2a35; }
+.win .tb { height: 15px; background: #e3e8ec; display: flex; align-items: center; padding: 0 7px; font-size: 6.3pt; color: #33414e; }
+.win .tb .btns { margin-left: auto; display: flex; gap: 8px; color: #5b6b78; }
+.win.dark { background: #101820; color: #cfe9df; } .win.dark .tb { background: #1d2a35; color: #cfe2ea; }
+.term { font-family: Consolas, monospace; font-size: 6.1pt; padding: 6px 8px; line-height: 1.45; white-space: pre; }
+.g { color: #3ce39f; } .r { color: #ff6b6b; } .d { color: #6f8796; } .w { color: #ffffff; font-weight: 700; }
+.desk-icons { position: absolute; left: 1.5%; top: 3%; display: flex; flex-direction: column; gap: 9px; }
+.desk-icons div { width: 48px; text-align: center; color: #fff; font-size: 5.6pt; text-shadow: 0 1px 2px #000; }
+.desk-icons i { display: block; width: 22px; height: 22px; margin: 0 auto 2px; border-radius: 5px; }
+.grub { background: #05080c; color: #cfe; font-family: Consolas, monospace; padding: 5% 9%; font-size: 7.6pt; }
+.grub .box { border: 1px solid #2e5b52; padding: 10px 14px; margin-top: 12px; }
+.grub .sel { background: #2ee6b0; color: #05080c; }
+.grub div.item { padding: 2px 6px; }
+.screen.sddm { background: radial-gradient(ellipse at 50% 35%, #17465a 0%, #0b1a26 55%, #05090f 100%); }
+.sddm { display: flex; align-items: center; justify-content: center; flex-direction: column; color: #fff; }
+.sddm .clock { font-size: 30pt; font-weight: 300; text-shadow: 0 2px 8px #000; }
+.sddm .date { font-size: 8pt; margin-bottom: 14px; text-shadow: 0 1px 4px #000; }
+.sddm .av { width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(135deg,#2ee6b0,#0e7490); border: 2px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 18pt; font-weight: 700; }
+.sddm .pw { margin-top: 8px; width: 160px; height: 20px; border-radius: 4px; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.35); font-size: 7pt; color: #ddd; padding-left: 8px; line-height: 18px; }
+.sddm .bottom { position: absolute; bottom: 5%; left: 0; right: 0; display: flex; justify-content: center; gap: 30px; font-size: 6.5pt; color: #cfe; }
+.cala { display: flex; background: #eef1f4; height: 100%; font-size: 6.8pt; }
+.cala .side { width: 24%; background: #0b1220; color: #9fb8c5; padding: 10px 8px; }
+.cala .side img { width: 34px; display: block; margin: 0 auto 8px; }
+.cala .side div { padding: 3px 6px; border-radius: 3px; } .cala .side .on { background: #0e9f82; color: #fff; }
+.cala .main { flex: 1; padding: 12px 16px; display: flex; flex-direction: column; }
+.cala .opt { border: 1px solid #c8d2da; border-radius: 4px; padding: 6px 8px; margin: 4px 0; background: #fff; }
+.cala .opt.on { border-color: #0e9f82; box-shadow: 0 0 0 1px #0e9f82; }
+.cala .bar { display: flex; height: 16px; border-radius: 3px; overflow: hidden; margin: 6px 0; font-size: 5.8pt; color: #fff; }
+.cala .btnrow { margin-top: auto; display: flex; justify-content: flex-end; gap: 6px; }
+.cala .btn { padding: 3px 12px; border-radius: 3px; background: #dfe5ea; } .cala .btn.pri { background: #0e9f82; color: #fff; }
+.whip { background: #1c56b8; height: 100%; display: flex; align-items: center; justify-content: center; font-family: Consolas, monospace; }
+.whip .dlg { background: #c9c9c9; color: #000; width: 68%; padding: 10px 14px; box-shadow: 6px 6px 0 #000; font-size: 6.8pt; }
+.whip .dlg .t { text-align: center; background: #c9c9c9; margin-top: -16px; } .whip .dlg .t span { background: #c9c9c9; padding: 0 6px; color: #b00; }
+.whip .row { white-space: pre; padding: 0 4px; } .whip .row.on { background: #b00; color: #fff; }
+.disc { display: flex; height: 100%; }
+.disc .nav { width: 22%; background: #e9eef2; padding: 6px; } .disc .nav div { padding: 3px 5px; border-radius: 3px; } .disc .nav .on { background: #0e9f82; color: #fff; }
+.disc .grid { flex: 1; padding: 8px; display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; align-content: start; }
+.disc .app { background: #fff; border: 1px solid #dce3e8; border-radius: 5px; padding: 6px; display: flex; gap: 6px; }
+.disc .app i { width: 20px; height: 20px; border-radius: 5px; flex: none; }
+.disc .app b { display: block; font-size: 6.4pt; } .disc .app span { color: #6a7a86; font-size: 5.6pt; }
+.console { background: #000; height: 100%; color: #ccc; font-family: Consolas, monospace; font-size: 6.6pt; padding: 10px 14px; white-space: pre; line-height: 1.45; }
+.layers div { border-radius: 6px; padding: 6px 12px; margin: 4px 0; color: #fff; font-size: 9.2pt; display: flex; justify-content: space-between; }
+.layers span { opacity: .85; font-size: 8.4pt; }
+.qr td:first-child { font-family: Consolas, monospace; font-size: 8.8pt; white-space: nowrap; color: #0b4f45; }
+</style>
+</head>
+<body>
+
+<!-- ============================== COVER ============================== -->
+<div class="cover">
+  <div class="shade"></div>
+  <img src="{{LOGO}}" alt="">
+  <div class="k">Official guide · version 1.0</div>
+  <h1>mintuOS</h1>
+  <div class="sub">Everything an operating system should do, with security, pentesting, forensics and privacy built in. How to install it, what it looks like, and how to manage it.</div>
+  <div class="meta">Desktop &amp; Server editions · Debian 13 base · Edition of {{DATE}}</div>
+</div>
+
+<!-- ============================== CONTENTS ============================== -->
+<h1>Contents</h1>
+<table style="font-size:10.3pt">
+<tr><td>1</td><td><b>What mintuOS is</b>: editions, what it can do, comparison with other systems</td></tr>
+<tr><td>2</td><td><b>New features only in mintuOS</b></td></tr>
+<tr><td>3</td><td><b>What you need</b>: hardware and the build PC</td></tr>
+<tr><td>4</td><td><b>Make the ISO and a bootable USB stick</b></td></tr>
+<tr><td>5</td><td><b>Install the Desktop edition</b>, step by step</td></tr>
+<tr><td>6</td><td><b>Install the Server edition</b>, step by step</td></tr>
+<tr><td>7</td><td><b>How it looks</b>: login, desktop, start menu, apps</td></tr>
+<tr><td>8</td><td><b>Everyday use</b>: apps, Windows &amp; Android programs, phone, printers</td></tr>
+<tr><td>9</td><td><b>Managing mintuOS</b>: Control Center, updates, snapshots, users</td></tr>
+<tr><td>10</td><td><b>Security &amp; privacy</b>: what's on, scans, privacy mode, USB lock, panic</td></tr>
+<tr><td>11</td><td><b>Pentesting &amp; forensics</b></td></tr>
+<tr><td>11b</td><td><b>Everything from Kali, Parrot, BlackArch, BackBox, CAINE and BugTraq</b></td></tr>
+<tr><td>12</td><td><b>Managing the Server edition</b></td></tr>
+<tr><td>13</td><td><b>Troubleshooting</b></td></tr>
+<tr><td>14</td><td><b>Quick reference card</b></td></tr>
+</table>
+<div class="note"><b>About the pictures.</b> The screens in this guide are design illustrations of mintuOS 1.0. The real screens can differ slightly in detail: fonts, icons, and the exact text of the installer.</div>
+
+<!-- ============================== 1 ============================== -->
+<div class="chapter"></div>
+<div class="kicker">Chapter 1</div>
+<h1>What mintuOS is</h1>
+<p>mintuOS is a complete operating system for PCs, laptops and servers. Its base is <b>Debian 13</b>, the same Linux foundation used by banks, governments and most of the internet's servers. On top of that base it adds a familiar Windows-style desktop, the tools of a professional security lab, and its own management and privacy features.</p>
+
+<div class="cols">
+  <div class="card"><h4>mintuOS Desktop</h4><p>Windows-style desktop: taskbar, start menu, file explorer. Office, web, mail, media, an app store, printers and phone link, plus about 55 pentest tools and about 28 forensics tools. For your laptop or workstation.</p></div>
+  <div class="card"><h4>mintuOS Server</h4><p>No graphics, small and fast. Hardened SSH remote login, Docker containers, monitoring, and the same security layers as Desktop. For servers, VMs and the cloud.</p></div>
+</div>
+
+<h2>Capabilities compared with other systems</h2>
+<table>
+<tr><th>Capability</th><th>Windows 11</th><th>macOS</th><th>Ubuntu</th><th>Kali</th><th>mintuOS</th></tr>
+<tr><td>Office documents, web, e-mail, video, music</td><td class="y">✔</td><td class="y">✔</td><td class="y">✔</td><td class="p">partly</td><td class="y">✔</td></tr>
+<tr><td>App store with thousands of apps</td><td class="y">✔</td><td class="y">✔</td><td class="y">✔</td><td class="n">✖</td><td class="y">✔ Discover + Flathub</td></tr>
+<tr><td>Run Windows programs (.exe)</td><td class="y">✔</td><td class="n">✖</td><td class="p">manual</td><td class="p">manual</td><td class="y">✔ one command</td></tr>
+<tr><td>Run Android apps</td><td class="n">✖ (ended 2025)</td><td class="n">✖</td><td class="p">manual</td><td class="n">✖</td><td class="y">✔ one command</td></tr>
+<tr><td>Gaming (Steam, Epic, GOG)</td><td class="y">✔</td><td class="p">partly</td><td class="y">✔</td><td class="n">✖</td><td class="y">✔ one command</td></tr>
+<tr><td>Phone link (files, notifications, SMS)</td><td class="y">✔</td><td class="y">✔ iPhone</td><td class="y">✔</td><td class="n">✖</td><td class="y">✔ KDE Connect</td></tr>
+<tr><td>Printers, scanners, Bluetooth</td><td class="y">✔</td><td class="y">✔</td><td class="y">✔</td><td class="p">partly</td><td class="y">✔</td></tr>
+<tr><td>Virtual machines and containers</td><td class="y">✔</td><td class="p">partly</td><td class="y">✔</td><td class="y">✔</td><td class="y">✔</td></tr>
+<tr><td>Full-disk encryption at install</td><td class="p">Pro only</td><td class="y">✔</td><td class="y">✔</td><td class="y">✔</td><td class="y">✔</td></tr>
+<tr><td>Firewall ON out of the box</td><td class="y">✔</td><td class="n">✖</td><td class="n">✖</td><td class="n">✖</td><td class="y">✔</td></tr>
+<tr><td>Automatic security updates</td><td class="y">✔</td><td class="y">✔</td><td class="y">✔</td><td class="n">✖</td><td class="y">✔</td></tr>
+<tr><td>Professional pentest toolkit</td><td class="n">✖</td><td class="n">✖</td><td class="n">✖</td><td class="y">✔</td><td class="y">✔ + BlackArch 3000+</td></tr>
+<tr><td>System-wide Tor (AnonSurf) and app sandboxes</td><td class="n">✖</td><td class="n">✖</td><td class="n">✖</td><td class="n">✖</td><td class="y">✔</td></tr>
+<tr><td>Live USB with encrypted persistence</td><td class="n">✖</td><td class="n">✖</td><td class="p">manual</td><td class="y">✔</td><td class="y">✔</td></tr>
+<tr><td>Forensic boot mode (disks read-only)</td><td class="n">✖</td><td class="n">✖</td><td class="n">✖</td><td class="y">✔</td><td class="y">✔ + runtime lock</td></tr>
+<tr><td>Snapshot before every update</td><td class="p">restore points</td><td class="p">Time Machine</td><td class="n">✖</td><td class="n">✖</td><td class="y">✔ automatic</td></tr>
+<tr><td>One-command privacy mode / USB lock / panic button</td><td class="n">✖</td><td class="n">✖</td><td class="n">✖</td><td class="n">✖</td><td class="y">✔</td></tr>
+<tr><td>Free, no licence or account needed</td><td class="n">✖</td><td class="p">Mac only</td><td class="y">✔</td><td class="y">✔</td><td class="y">✔</td></tr>
+</table>
+<div class="note"><b>Honest limits.</b> Some Windows programs will not run: Adobe Creative Cloud, Microsoft Office desktop, and games with kernel anti-cheat (Valorant, some Battlefield and Call of Duty titles). Use their web versions or the alternatives in Chapter 8: LibreOffice/OnlyOffice, GIMP/Krita, and Office 365 in Firefox.</div>
+
+<!-- ============================== 2 ============================== -->
+<div class="chapter"></div>
+<div class="kicker">Chapter 2</div>
+<h1>New features only in mintuOS</h1>
+<p>These features are not in Windows, macOS, Ubuntu or Kali. They are what make mintuOS <i>mintuOS</i>.</p>
+<div class="cols" style="margin-top:8px">
+  <div class="card"><h4>🛡 mintuOS Control Center</h4><p>One place for everything: protection status, updates, scans, privacy, USB lock, forensics and app bundles. Open it from the start menu, or type <code>mintuos</code>.</p></div>
+  <div class="card"><h4>⟲ Safe updates</h4><p><code>mintuos update</code> takes a system snapshot first. If an update breaks anything, <code>mintuos snapshot restore</code> takes you back in minutes.</p></div>
+</div>
+<div class="cols" style="margin-top:10px">
+  <div class="card"><h4>🕶 Privacy mode</h4><p>One command gives you a new random network identity (MAC) on every connection and starts Tor. Run any program anonymously with <code>mintuos anon</code>. Even with privacy mode off, every Wi-Fi network sees a different MAC.</p></div>
+  <div class="card"><h4>🔌 USB lock</h4><p>Protects against "BadUSB" sticks and data theft. Devices plugged in now keep working; every new USB device is blocked until you allow it.</p></div>
+</div>
+<div class="cols" style="margin-top:10px">
+  <div class="card"><h4>🔍 Forensic Mode + disk lock</h4><p>Boot into Forensic Mode, or lock disks while running. Evidence disks become read-only and are never auto-opened. <code>mintuos evidence</code> makes a SHA-256-verified disk image with a case log.</p></div>
+  <div class="card"><h4>🚨 Panic button</h4><p>One click cuts all networking (Wi-Fi, cable, VPN) and locks the screen. Use it when you suspect an attack in progress. <code>mintuos panic off</code> restores the network.</p></div>
+</div>
+<div class="cols" style="margin-top:10px">
+  <div class="card"><h4>📦 App bundles</h4><p>One command installs a whole set: <b>windows</b> (run .exe), <b>android</b>, <b>gaming</b>, <b>dev</b>, <b>virtualization</b>, <b>creative</b>, <b>office-extra</b>, <b>server-tools</b>.</p></div>
+  <div class="card"><h4>📋 Security scan &amp; report</h4><p>One scan runs antivirus, two rootkit checkers, a hardening audit (with a score), open ports and failed logins. You get a readable report in your home folder. A weekly audit also runs on its own.</p></div>
+</div>
+
+<h2>Security layers, on by default</h2>
+<div class="layers">
+  <div style="background:#0b1220">Your apps &amp; data <span>AppArmor confines programs · encrypted disk (optional at install)</span></div>
+  <div style="background:#0e4a5c">Accounts <span>root locked · sudo only · fingerprint login · fail2ban blocks password guessing</span></div>
+  <div style="background:#0e7490">Network <span>firewall denies all incoming · MAC privacy · Tor on demand · panic button</span></div>
+  <div style="background:#0e8a7a">Devices <span>USB lock · disk lock / Forensic Mode</span></div>
+  <div style="background:#0e9f82">System <span>hardened kernel · audit log · automatic security updates · snapshots</span></div>
+  <div style="background:#2bbf93">Watching <span>ClamAV · rkhunter · chkrootkit · AIDE · weekly Lynis audit</span></div>
+</div>
+
+<!-- ============================== 3 ============================== -->
+<div class="chapter"></div>
+<div class="kicker">Chapter 3</div>
+<h1>What you need</h1>
+<h2>Computer to install on</h2>
+<table>
+<tr><th></th><th>Desktop edition</th><th>Server edition</th></tr>
+<tr><td>Processor</td><td colspan="2">64-bit Intel or AMD (x86-64), roughly 2010 or newer. Not ARM: no Raspberry Pi or Apple M-series.</td></tr>
+<tr><td>Memory</td><td>4 GB minimum, 8 GB recommended</td><td>1 GB minimum, 2 GB recommended</td></tr>
+<tr><td>Disk</td><td>40 GB minimum, 100 GB SSD recommended</td><td>10 GB minimum</td></tr>
+<tr><td>Firmware</td><td colspan="2">UEFI (with or without Secure Boot) or old-style BIOS: both work</td></tr>
+<tr><td>Graphics, Wi-Fi, sound</td><td colspan="2">Drivers for Intel, AMD and NVIDIA (basic driver) graphics, and for most Wi-Fi and Bluetooth chips, are included</td></tr>
+<tr><td>Virtual machines</td><td colspan="2">VirtualBox, VMware, Hyper-V (Gen 2: turn Secure Boot to "Microsoft UEFI CA"), Proxmox/KVM</td></tr>
+</table>
+
+<h2>To make the ISO (one time)</h2>
+<ul>
+<li><b>Easiest, with no changes to your PC:</b> a free GitHub account. GitHub's servers build the ISO (option A below)</li>
+<li>Or a PC with <b>WSL2 + Debian</b>, or any Debian 13 computer or VM (option B)</li>
+<li><b>30 GB</b> free disk space and an internet connection; the build takes 30–90 minutes</li>
+<li>A <b>USB stick of 8 GB or larger</b> (16 GB for the Desktop edition); everything on it will be erased</li>
+</ul>
+
+<!-- ============================== 4 ============================== -->
+<h2 style="margin-top:22px">4 · Make the ISO and a bootable USB stick</h2>
+<h3>Option A: build in the cloud with GitHub (nothing installed on your PC)</h3>
+<ol class="steps">
+<li>Sign in at <b>github.com</b> → <b>New repository</b> → name it <code>mintuOS</code>. Choose <b>Public</b>: build minutes and storage are free for public repositories.</li>
+<li>On the new repository page click <b>uploading an existing file</b>, then drag in <i>everything inside</i> the <code>mintuOS</code> folder, including the hidden <code>.github</code> folder (in Explorer: View → Show → Hidden items) → <b>Commit changes</b>.</li>
+<li>Open the <b>Actions</b> tab → <b>Build mintuOS ISO</b> → <b>Run workflow</b> → choose <i>all</i>, <i>desktop</i> or <i>server</i>. It takes about 1–3 hours.</li>
+<li>When the run shows a green tick, open <b>Releases</b> (right side of the repository page) → <b>mintuOS build N</b> and download the files. The Desktop ISO is bigger than GitHub's 2 GB file limit, so it comes in parts. Join them with the command in <code>HOW-TO-JOIN.txt</code>, which uses Windows' built-in <code>copy /b</code>, so no software is needed.</li>
+</ol>
+<h3>Option B: build on WSL or a Debian PC (prepare it once)</h3>
+<ol class="steps">
+<li>Open <b>PowerShell as Administrator</b> and run:<pre>wsl --install -d Debian</pre> Restart the PC when asked.</li>
+<li>Open <b>Debian</b> from the start menu, then choose a Linux user name and password.</li>
+<li>In the Debian window, install the build tool:<pre>sudo apt update &amp;&amp; sudo apt install -y live-build</pre></li>
+</ol>
+<h3>Option B: build</h3>
+<ol class="steps">
+<li>Go to the mintuOS folder and start the build:<pre>cd /mnt/c/Users/&lt;you&gt;/Downloads/patchscripts/mintuOS
+sudo ./build.sh desktop        # or: server   or: all (both)</pre></li>
+<li>When it finishes, the ISO is in <code>mintuOS\out\</code>, for example <code>mintuOS-1.0-desktop-amd64.iso</code> (about 6–7 GB), next to a <code>.sha256</code> checksum file.</li>
+</ol>
+<h3>Write the ISO to a USB stick</h3>
+<table>
+<tr><th>Tool (Windows)</th><th>How</th></tr>
+<tr><td><b>balenaEtcher</b> (easiest)</td><td>Flash from file → pick the ISO → pick the USB stick → Flash</td></tr>
+<tr><td><b>Rufus</b></td><td>Pick the ISO → Start → when asked, choose <b>"Write in DD Image mode"</b></td></tr>
+<tr><td><b>Ventoy</b> (several ISOs on one stick)</td><td>Install Ventoy on the stick once, then just copy ISO files onto it</td></tr>
+</table>
+<div class="tip"><b>Boot from the stick.</b> Plug it in, switch the PC on and tap the boot-menu key: <b>F12</b> (Dell, Lenovo), <b>F9</b> (HP), <b>F8</b> (ASUS), <b>F11</b> (MSI), <b>Esc</b> (some others). Choose the USB stick, usually listed as "UEFI: &lt;stick name&gt;".</div>
+
+<div class="fig"><div class="screen grub">
+<div style="text-align:center;color:#2ee6b0;font-size:10pt;letter-spacing:.2em">m i n t u O S</div>
+<div class="box">
+<div class="item sel">  mintuOS Live (amd64)</div>
+<div class="item">  mintuOS Live (amd64 fail-safe mode)</div>
+<div class="item">  mintuOS Forensic Mode (all disks read-only)</div>
+<div class="item">  mintuOS Live (encrypted persistence)</div>
+<div class="item">  Graphical install</div>
+<div class="item">  Install</div>
+<div class="item">  Advanced install options ...</div>
+<div class="item">  Utilities ...</div>
+</div>
+<div style="margin-top:12px;color:#6f8796;font-size:6.8pt">Use ↑ ↓ to choose, Enter to start. Starts "mintuOS Live" by itself in 10 s.</div>
+</div></div>
+<div class="cap">Figure 1: The boot menu on the USB stick</div>
+
+<table>
+<tr><th>Menu entry</th><th>What it does</th></tr>
+<tr><td>mintuOS Live</td><td>Runs mintuOS from the stick without touching the PC. Try it out, then install from the desktop. User <code>mintu</code>, password <code>live</code></td></tr>
+<tr><td>Forensic Mode</td><td>Same as Live, but every disk of the PC is read-only and nothing is auto-opened (Chapter 11)</td></tr>
+<tr><td>Encrypted persistence</td><td>Live system that <b>remembers</b> your files, settings and tools on an encrypted part of the USB stick. Asks for the passphrase at boot. Set it up once with <code>mintuos persistence</code> (Chapter 11b)</td></tr>
+<tr><td>Graphical install / Install</td><td>The Debian-style installer, with a mouse or text-only. Best for the Server edition</td></tr>
+</table>
+
+<!-- ============================== 5 ============================== -->
+<div class="chapter"></div>
+<div class="kicker">Chapter 5</div>
+<h1>Install the Desktop edition</h1>
+<p>Boot <b>mintuOS Live</b>, then double-click <b>Install mintuOS</b> on the desktop. The installer guides you through seven screens:</p>
+
+<div class="fig"><div class="screen"><div class="cala">
+  <div class="side"><img src="{{LOGO}}" alt=""><div>Welcome</div><div>Location</div><div>Keyboard</div><div class="on">Partitions</div><div>Users</div><div>Summary</div><div>Install</div><div>Finish</div></div>
+  <div class="main">
+    <b style="font-size:8pt">Where do you want to install mintuOS?</b>
+    <div style="color:#5b6b78;margin:2px 0 4px">Storage device: Samsung SSD 980 500 GB (/dev/nvme0n1)</div>
+    <div class="opt on"><b>◉ Erase disk</b> - deletes everything on the disk and installs mintuOS<br><span style="color:#0e7a65">☑ Encrypt system</span> &nbsp; Passphrase: ●●●●●●●●●● &nbsp; Confirm: ●●●●●●●●●●</div>
+    <div class="opt">○ Install alongside: keep Windows, choose at every start-up</div>
+    <div class="opt">○ Replace a partition &nbsp;&nbsp; ○ Manual partitioning</div>
+    <div style="margin-top:4px">After:</div>
+    <div class="bar"><div style="width:2%;background:#7a8b99"></div><div style="width:98%;background:#0e9f82;padding-left:6px;line-height:16px">mintuOS (encrypted) 499 GB</div></div>
+    <div class="btnrow"><span class="btn">Back</span><span class="btn pri">Next</span><span class="btn">Cancel</span></div>
+  </div>
+</div></div></div>
+<div class="cap">Figure 2: The installer's Partitions screen. Choose "Encrypt system" to protect your data if the PC is lost or stolen.</div>
+
+<ol class="steps">
+<li><b>Welcome:</b> choose your language.</li>
+<li><b>Location:</b> click your region on the map (for example Asia / Kolkata). This sets the time zone and formats.</li>
+<li><b>Keyboard:</b> choose your layout (for example English (US)) and type in the test box to check it.</li>
+<li><b>Partitions:</b>
+  <ul>
+  <li><b>Erase disk</b>: whole PC for mintuOS. Tick <b>Encrypt system</b> (recommended) and choose a strong passphrase. You will type it at every start-up, and <b>if you forget it, the data cannot be recovered</b>.</li>
+  <li><b>Install alongside</b>: keep Windows; drag the divider to share the disk. A menu at start-up lets you pick Windows or mintuOS.</li>
+  </ul></li>
+<li><b>Users:</b> your name, a user name, a computer name and a password. Leave "Log in automatically" <b>off</b>. This user is the administrator (sudo).</li>
+<li><b>Summary:</b> check everything, then click <b>Install</b>. This takes 10–20 minutes.</li>
+<li><b>Finish:</b> tick "Restart now", and remove the USB stick when the screen goes black.</li>
+</ol>
+<div class="tip"><b>Dual boot with Windows:</b> before installing, open Disk Management in Windows and turn <b>BitLocker off</b>, or note its recovery key. Also turn off <b>Fast Startup</b> (Control Panel → Power Options).</div>
+
+<!-- ============================== 6 ============================== -->
+<div class="chapter"></div>
+<div class="kicker">Chapter 6</div>
+<h1>Install the Server edition</h1>
+<p>Boot the Server ISO and choose <b>Install</b>, the text installer that works over any console, iLO, iDRAC or VM window. Use <kbd>Tab</kbd>, the arrow keys and <kbd>Enter</kbd>.</p>
+<ol class="steps">
+<li><b>Language, location, keyboard</b> as on the Desktop edition.</li>
+<li><b>Network:</b> picked up automatically by DHCP. For a fixed IP, choose <i>Configure network manually</i>: IP address, netmask, gateway, DNS.</li>
+<li><b>Hostname:</b> for example <code>web01</code>. Domain: optional.</li>
+<li><b>Root password:</b> <b>leave it empty</b> and press Continue. Root then stays locked, and your user gets sudo rights.</li>
+<li><b>User:</b> full name, user name, strong password.</li>
+<li><b>Partitioning:</b> <i>Guided - use entire disk and set up encrypted LVM</i> (recommended), or <i>Guided - use entire disk and set up LVM</i> if nobody can type a passphrase at boot (remote data centre).</li>
+<li><b>Write changes to disk:</b> Yes. Packages are copied from the ISO, which takes 5–10 minutes.</li>
+<li><b>GRUB boot loader:</b> Yes, on the main disk (for example <code>/dev/sda</code>). Then <b>Continue</b> to reboot.</li>
+</ol>
+
+<div class="fig"><div class="screen"><div class="console">mintuOS 1.0 server  tty1
+
+web01 login: mintu
+Password:
+
+  mintuOS - secure by default
+  Firewall (ufw), AppArmor, fail2ban, auditd and auto security updates are on.
+  Run 'sudo lynis audit system' for a security report.
+
+mintu@web01:~$ <span class="w">ip -br a</span>
+lo        UNKNOWN   127.0.0.1/8
+enp1s0    UP        10.10.87.40/24
+mintu@web01:~$ <span class="w">mintuos status</span>   <span class="d"># see Chapter 12</span></div></div></div>
+<div class="cap">Figure 3: First login on the Server edition (console)</div>
+<p>From now on, manage it from any PC with SSH: <code>ssh mintu@10.10.87.40</code>. The firewall already allows SSH (port 22) and nothing else.</p>
+
+<!-- ============================== 7 ============================== -->
+<div class="chapter"></div>
+<div class="kicker">Chapter 7</div>
+<h1>How it looks</h1>
+<h2>Login screen</h2>
+<div class="fig"><div class="screen wall sddm">
+  <div class="clock">09:41</div><div class="date">Saturday, 28 November 2026</div>
+  <div class="av">M</div><div style="margin-top:5px;font-size:8pt">Mintu</div>
+  <div class="pw">Password ●●●●●●●  ➜</div>
+  <div style="font-size:6pt;margin-top:5px;color:#cfe">or touch the fingerprint reader</div>
+  <div class="bottom"><span>⌨ English (US)</span><span>Session: Plasma (Wayland)</span><span>⏻ Shut down · Restart · Sleep</span></div>
+</div></div>
+<div class="cap">Figure 4: The login screen. With encryption on, you type the disk passphrase on a screen before this one.</div>
+
+<h2>The desktop, with the start menu open</h2>
+<div class="fig"><div class="screen wall">
+  <div class="desk-icons"><div><i style="background:#2f80ed"></i>Home</div><div><i style="background:#7a8b99"></i>Trash</div><div><i style="background:linear-gradient(135deg,#2ee6b0,#0e7490)"></i>Control Center</div></div>
+  <div class="menu">
+    <div class="top"><div class="av"></div><b>Mintu</b><div class="sbox">🔍 Type to search…</div></div>
+    <div class="body">
+      <div class="cats"><div>★ Favorites</div><div>All Applications</div><div>Internet</div><div>Office</div><div>Multimedia</div><div>Graphics</div><div class="on">Security</div><div>Forensics</div><div>System</div><div>Settings</div><div>Utilities</div></div>
+      <div class="apps">
+        <div><i style="background:linear-gradient(135deg,#2ee6b0,#0e7490)"></i>mintuOS Control Center</div>
+        <div><i style="background:#c0392b"></i>mintuOS Panic Button</div>
+        <div><i style="background:#1f6feb"></i>Wireshark</div>
+        <div><i style="background:#2d3e50"></i>Metasploit Framework</div>
+        <div><i style="background:#e67e22"></i>Burp Suite</div>
+        <div><i style="background:#16a085"></i>Zenmap / Nmap</div>
+        <div><i style="background:#8e44ad"></i>Autopsy</div>
+        <div><i style="background:#34495e"></i>Guymager</div>
+        <div><i style="background:#27ae60"></i>Ettercap</div>
+      </div>
+    </div>
+    <div class="foot"><span>⚙ Settings</span><span>🔒 Lock · ⏾ Sleep · ⏻ Shut down</span></div>
+  </div>
+  <div class="taskbar">
+    <div class="start"><img src="{{LOGO}}" alt=""></div>
+    <div class="search">🔍 Search</div>
+    <div class="ti act" style="background:#e66000"></div><div class="ti" style="background:#2f80ed"></div><div class="ti" style="background:#0b1220;border:1px solid #2ee6b0"></div><div class="ti" style="background:#1f6feb"></div><div class="ti" style="background:#18a058"></div>
+    <div class="tray"><span>🛡</span><span>📶</span><span>🔊</span><span>🔋 86%</span><span>EN</span><span style="text-align:right;line-height:1.2">09:41<br>28-11-2026</span></div>
+  </div>
+</div></div>
+<div class="cap">Figure 5: The desktop. Start menu at the bottom left, taskbar with pinned apps, and the tray (security shield, Wi-Fi, sound, battery, clock) at the bottom right.</div>
+<p>If you know Windows, you already know mintuOS: the <b>start button</b> or the <kbd>⊞ Win</kbd> key opens the menu, you type to search, windows minimise to the taskbar, and you right-click for options. Files open with a double-click.</p>
+
+<div class="chapter"></div>
+<h2>Working with apps</h2>
+<div class="fig"><div class="screen wall">
+  <div class="win" style="left:3%;top:5%;width:52%;height:60%">
+    <div class="tb">📁 Dolphin: Home<span class="btns">‒ ▢ ✕</span></div>
+    <div style="display:flex;height:calc(100% - 15px)">
+      <div style="width:28%;background:#e9eef2;padding:5px;line-height:1.9">⌂ Home<br>🖥 Desktop<br>📄 Documents<br>⬇ Downloads<br>🖼 Pictures<br>🎵 Music<br>🔍 Evidence<br><span style="color:#888">— Devices —</span><br>💽 USB stick 32 GB<br>☁ OneDrive (rclone)</div>
+      <div style="flex:1;padding:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-content:start;text-align:center">
+        <div>📁<br>Desktop</div><div>📁<br>Documents</div><div>📁<br>Downloads</div><div>📁<br>Pictures</div><div>📁<br>Music</div><div>📁<br>Evidence</div><div>📄<br>report.odt</div><div>📊<br>budget.xlsx</div>
+      </div>
+    </div>
+  </div>
+  <div class="win dark" style="left:40%;top:22%;width:57%;height:62%">
+    <div class="tb">mintuOS Control Center: Konsole<span class="btns">‒ ▢ ✕</span></div>
+    <div class="term"><span class="w">mintuOS 1.0 desktop</span>   kernel 6.12.48-amd64   up 2 hours, 5 minutes
+
+<span class="w">Protection</span>
+  <span class="g">[ON ]</span> Firewall (ufw)
+  <span class="g">[ON ]</span> AppArmor
+  <span class="g">[ON ]</span> fail2ban
+  <span class="g">[ON ]</span> Audit log (auditd)
+  <span class="g">[ON ]</span> Automatic security updates
+  <span class="g">[ON ]</span> Antivirus signatures (ClamAV)
+  <span class="r">[OFF]</span> Privacy mode   <span class="d">(mintuos privacy on)</span>
+  <span class="g">[ON ]</span> USB lock
+  <span class="r">[OFF]</span> Disk lock      <span class="d">(mintuos disk-lock on)</span>
+
+<span class="w">System</span>
+  Updates waiting : 0   Last snapshot : 2026-11-28 08:12
+  Disk /          : 21G used of 468G (5%)</div>
+  </div>
+  <div class="taskbar"><div class="start"><img src="{{LOGO}}" alt=""></div><div class="search">🔍 Search</div><div class="ti act" style="background:#2f80ed"></div><div class="ti act" style="background:#0b1220;border:1px solid #2ee6b0"></div><div class="ti" style="background:#e66000"></div><div class="tray"><span>🛡</span><span>📶</span><span>🔊</span><span style="line-height:1.2;text-align:right">11:47<br>28-11-2026</span></div></div>
+</div></div>
+<div class="cap">Figure 6: The file manager (like File Explorer) next to the Control Center's status view</div>
+
+<h2>Built-in apps, and their Windows counterparts</h2>
+<table>
+<tr><th>You want to…</th><th>On Windows</th><th>On mintuOS</th></tr>
+<tr><td>Browse files</td><td>File Explorer</td><td><b>Dolphin</b> (tabs, split view, network drives)</td></tr>
+<tr><td>Browse the web</td><td>Edge / Chrome</td><td><b>Firefox</b>. Chrome and Edge are in the app store</td></tr>
+<tr><td>Word, Excel, PowerPoint files</td><td>Microsoft Office</td><td><b>LibreOffice</b>. OnlyOffice and Office 365 on the web also work</td></tr>
+<tr><td>E-mail &amp; calendar</td><td>Outlook</td><td><b>Thunderbird</b> (Outlook/Exchange, Gmail, IMAP)</td></tr>
+<tr><td>Videos &amp; music</td><td>Media Player</td><td><b>VLC</b> (plays every format)</td></tr>
+<tr><td>Screenshots</td><td>Snipping Tool</td><td><b>Spectacle</b> (<kbd>PrtSc</kbd> key)</td></tr>
+<tr><td>Task manager</td><td>Ctrl+Shift+Esc</td><td><b>System Monitor</b> (<kbd>Ctrl+Esc</kbd>)</td></tr>
+<tr><td>Settings</td><td>Settings app</td><td><b>System Settings</b> (in the start menu)</td></tr>
+<tr><td>Command line</td><td>PowerShell / Terminal</td><td><b>Konsole</b> (<kbd>Ctrl+Alt+T</kbd>)</td></tr>
+<tr><td>Remote desktop</td><td>Remote Desktop</td><td><b>KRDC</b> (connects to Windows RDP and VNC)</td></tr>
+<tr><td>Phone link</td><td>Phone Link</td><td><b>KDE Connect</b> (Android and iPhone)</td></tr>
+</table>
+
+<!-- ============================== 8 ============================== -->
+<div class="chapter"></div>
+<div class="kicker">Chapter 8</div>
+<h1>Everyday use</h1>
+<h2>Install any app</h2>
+<div class="fig"><div class="screen" style="background:#f5f7f9;aspect-ratio:16/7.5"><div class="win" style="inset:0;border-radius:0;box-shadow:none">
+  <div class="tb">🛍 Discover: Applications<span class="btns">‒ ▢ ✕</span></div>
+  <div class="disc">
+    <div class="nav"><div>🔍 Search…</div><div class="on">Home</div><div>Internet</div><div>Office</div><div>Games</div><div>Graphics</div><div>Development</div><div>Installed</div><div>Updates (0)</div></div>
+    <div class="grid">
+      <div class="app"><i style="background:#4285f4"></i><div><b>Google Chrome</b><span>Web browser · Flathub</span></div></div>
+      <div class="app"><i style="background:#5865f2"></i><div><b>Discord</b><span>Chat · Flathub</span></div></div>
+      <div class="app"><i style="background:#1db954"></i><div><b>Spotify</b><span>Music · Flathub</span></div></div>
+      <div class="app"><i style="background:#2d8cff"></i><div><b>Zoom</b><span>Meetings · Flathub</span></div></div>
+      <div class="app"><i style="background:#23a8f2"></i><div><b>VS Code</b><span>Code editor · Flathub</span></div></div>
+      <div class="app"><i style="background:#1b2838"></i><div><b>Steam</b><span>Games · Flathub</span></div></div>
+      <div class="app"><i style="background:#25d366"></i><div><b>WhatsApp (ZapZap)</b><span>Chat · Flathub</span></div></div>
+      <div class="app"><i style="background:#ff7139"></i><div><b>OnlyOffice</b><span>MS Office compatible</span></div></div>
+      <div class="app"><i style="background:#0078d4"></i><div><b>Microsoft Edge</b><span>Web browser · Flathub</span></div></div>
+    </div>
+  </div>
+</div></div></div>
+<div class="cap">Figure 7: Discover, the app store. Click <b>Install</b> and that's all.</div>
+<p>There are three ways to install software, from easiest to most technical:</p>
+<ol>
+<li><b>Discover</b> (start menu → Discover): search, click Install. It covers thousands of apps from Debian and Flathub.</li>
+<li><b>App bundles</b>: a whole set with one command, for example <code>mintuos bundle gaming</code>. See all bundles with <code>mintuos bundle list</code>.</li>
+<li><b>Terminal</b>: <code>sudo apt install &lt;name&gt;</code> for any Debian package, or <code>flatpak install flathub &lt;app&gt;</code>. A downloaded <code>.deb</code> file installs with a double-click.</li>
+</ol>
+
+<h2>Windows programs (.exe)</h2>
+<pre>mintuos bundle windows</pre>
+<p>After that, double-click a <code>.exe</code> or <code>.msi</code> file to run it. For programs and games that need extra setup, open <b>Bottles</b>: create a bottle (Application or Gaming), then click <i>Run Executable</i>. Notepad++, WinRAR, 7-Zip, older Office versions, MetaTrader, most tools and many games work.</p>
+
+<h2>Android apps</h2>
+<pre>mintuos bundle android</pre>
+<p>This installs Waydroid, a full Android inside mintuOS. Log in with the <b>Plasma (Wayland)</b> session (the default), then open <b>Waydroid</b> from the start menu. Install apps from F-Droid, or install APK files with <code>waydroid app install app.apk</code>.</p>
+
+<h2>Phone, printers, Bluetooth</h2>
+<ul>
+<li><b>Phone:</b> install <i>KDE Connect</i> on Android (Play Store / F-Droid) or iPhone (App Store), with both devices on the same Wi-Fi, and pair them. You get files both ways, notifications, SMS from the PC, a shared clipboard, and the phone as a remote. The firewall needs one rule for it: <code>mintuos firewall allow 1714:1764/tcp</code> and <code>mintuos firewall allow 1714:1764/udp</code>.</li>
+<li><b>Printers:</b> most network and USB printers are found on their own. Otherwise go to System Settings → Printers → Add (HP uses the built-in <i>hplip</i>).</li>
+<li><b>Bluetooth:</b> click the Bluetooth icon in the tray → <i>Add device</i>.</li>
+<li><b>Cloud drives:</b> Google Drive, OneDrive and Dropbox. Run <code>rclone config</code> once, then mount the drive into Dolphin.</li>
+</ul>
+
+<h2>Useful keyboard shortcuts</h2>
+<table>
+<tr><th>Keys</th><th>Action</th><th>Keys</th><th>Action</th></tr>
+<tr><td>⊞ Win</td><td>Start menu / search</td><td>Win + L</td><td>Lock screen</td></tr>
+<tr><td>Win + E</td><td>File manager</td><td>Win + D</td><td>Show desktop</td></tr>
+<tr><td>Alt + Tab</td><td>Switch windows</td><td>Win + ← / →</td><td>Snap window left/right</td></tr>
+<tr><td>Ctrl + Alt + T</td><td>Terminal</td><td>PrtSc</td><td>Screenshot</td></tr>
+<tr><td>Ctrl + Esc</td><td>System Monitor</td><td>Win + V</td><td>Clipboard history</td></tr>
+</table>
+
+<!-- ============================== 9 ============================== -->
+<div class="chapter"></div>
+<div class="kicker">Chapter 9</div>
+<h1>Managing mintuOS</h1>
+<h2>The mintuOS Control Center</h2>
+<p>Open it from the start menu (<b>mintuOS Control Center</b>) or type <code>mintuos</code> in a terminal. Use the arrow keys and Enter; it asks for your password when an action needs administrator rights.</p>
+<div class="fig"><div class="screen whip" style="aspect-ratio:16/8.2"><div class="dlg">
+<div class="t"><span>mintuOS Control Center 1.0 (desktop)</span></div>
+<div style="margin:4px 0 6px">Choose an action</div>
+<div class="row on"> status     Show protection &amp; system status           </div>
+<div class="row"> update     Update everything (safety snapshot first)  </div>
+<div class="row"> scan       Full security scan (viruses, rootkits...)  </div>
+<div class="row"> firewall   Firewall status                            </div>
+<div class="row"> privacy    Privacy mode on/off (random MAC + Tor)     </div>
+<div class="row"> anonsurf   AnonSurf on/off (whole system via Tor)     </div>
+<div class="row"> usblock    USB lock on/off (block unknown USB)        </div>
+<div class="row"> disklock   Disk lock on/off (forensic read-only)      </div>
+<div class="row"> snapshot   List / restore system snapshots            </div>
+<div class="row"> bundles    Install app bundles (Windows, Android...)  </div>
+<div class="row"> panic      PANIC: cut network + lock screen           </div>
+<div class="row"> report     Save a system report to your home folder   </div>
+<div style="text-align:center;margin-top:6px">&lt;Ok&gt;          &lt;Cancel&gt;</div>
+</div></div></div>
+<div class="cap">Figure 8: The Control Center menu</div>
+
+<h2>Updates</h2>
+<p>Security updates install <b>automatically every day</b>. For everything else (new app versions, the kernel, Flatpak apps), run this once a week:</p>
+<pre>mintuos update</pre>
+<p>First it takes a <b>snapshot</b>, then it updates Debian packages and Flatpak apps and removes leftovers. If it says <i>restart needed</i>, reboot when convenient. A Discover notification in the tray also shows when updates are waiting.</p>
+
+<h2>Snapshots: undo a bad change</h2>
+<table>
+<tr><th>Do this</th><th>Command</th></tr>
+<tr><td>Set up snapshots (first time only: choose a disk and a schedule)</td><td>Start menu → <b>Timeshift</b></td></tr>
+<tr><td>Take a snapshot now</td><td><code>mintuos snapshot create "before my change"</code></td></tr>
+<tr><td>See snapshots</td><td><code>mintuos snapshot list</code></td></tr>
+<tr><td>Go back to a snapshot</td><td><code>mintuos snapshot restore</code>, then pick one and reboot</td></tr>
+<tr><td>Machine won't start at all</td><td>Boot the mintuOS USB → Live → open Timeshift → Restore</td></tr>
+</table>
+<div class="note">Snapshots protect the <b>system</b>, not your documents. Back up your home folder separately: use System Settings → Backups, copy it to a USB disk, or sync it to a cloud drive with rclone.</div>
+
+<h2>Users and permissions</h2>
+<table>
+<tr><th>Task</th><th>How</th></tr>
+<tr><td>Add a user</td><td>System Settings → Users → Add New, or <code>sudo adduser anita</code></td></tr>
+<tr><td>Make a user administrator</td><td>Tick "Administrator" in Settings → Users, or <code>sudo usermod -aG sudo anita</code></td></tr>
+<tr><td>Change a password</td><td>Settings → Users, or <code>passwd</code></td></tr>
+<tr><td>Add a fingerprint</td><td>Settings → Users → Configure Fingerprint Authentication</td></tr>
+<tr><td>Remove a user (and their files)</td><td><code>sudo deluser --remove-home anita</code></td></tr>
+</table>
+
+<h2>Other routine tasks</h2>
+<table>
+<tr><th>Task</th><th>How</th></tr>
+<tr><td>What is using CPU or memory</td><td>System Monitor (<kbd>Ctrl+Esc</kbd>), or <code>htop</code></td></tr>
+<tr><td>Disk space</td><td>Filelight (start menu); <code>df -h</code></td></tr>
+<tr><td>System logs</td><td>KSystemLog; <code>journalctl -p warning -b</code></td></tr>
+<tr><td>Start/stop a service</td><td><code>sudo systemctl restart &lt;service&gt;</code></td></tr>
+<tr><td>Save a full system report</td><td><code>mintuos report</code> (saved to your home folder)</td></tr>
+<tr><td>Change the look</td><td>Settings → Colors &amp; Themes (Light / Dark / Twilight), Wallpaper, Panel</td></tr>
+</table>
+
+<!-- ============================== 10 ============================== -->
+<div class="chapter"></div>
+<div class="kicker">Chapter 10</div>
+<h1>Security &amp; privacy</h1>
+<h2>What protects you without you doing anything</h2>
+<table>
+<tr><th>Protection</th><th>What it does</th></tr>
+<tr><td>Firewall (ufw)</td><td>Blocks every incoming connection. Outgoing traffic (web, mail, apps) works normally. Server: SSH allowed</td></tr>
+<tr><td>AppArmor</td><td>Locks programs into what they are allowed to touch, so a hacked browser cannot read your SSH keys</td></tr>
+<tr><td>fail2ban</td><td>Bans an IP address for an hour after 5 wrong passwords</td></tr>
+<tr><td>auditd</td><td>Records security-relevant events (logins, sudo, changes to system files)</td></tr>
+<tr><td>Automatic updates</td><td>Installs security fixes every day</td></tr>
+<tr><td>Hardened kernel</td><td>Hides kernel addresses, stops snooping on other processes, blocks network tricks (redirects, spoofing)</td></tr>
+<tr><td>Locked root account</td><td>Nobody can log in as root; administrators use <code>sudo</code>, and every use is logged</td></tr>
+<tr><td>Weekly audit</td><td>A Lynis audit runs every week and saves its results to <code>/var/log/mintuos-audit.log</code></td></tr>
+</table>
+
+<h2>Security scan</h2>
+<pre>mintuos scan</pre>
+<p>This runs a virus scan of your home folder, two rootkit checkers and a hardening audit, and lists open ports and failed logins. The report is saved as <code>~/mintuos-scan-&lt;date&gt;.txt</code>. Look first at the <b>Hardening index</b> (aim for over 75) and at any line with <b>Warning</b> or <b>infected</b>.</p>
+
+<h2>Firewall</h2>
+<pre>mintuos firewall status
+mintuos firewall allow 8080/tcp     # open a port, e.g. for a web app you are testing
+mintuos firewall deny 8080/tcp      # close it again</pre>
+
+<h2>Privacy mode</h2>
+<pre>mintuos privacy on                          # new random MAC on every connection + Tor
+mintuos anon firefox                        # run one program through Tor
+mintuos anon curl https://check.torproject.org
+mintuos privacy off</pre>
+<div class="tip">For full anonymous browsing, install <b>Tor Browser</b> from Discover (<i>Tor Browser Launcher</i>). <code>mintuos anon</code> is for tools and terminal programs.</div>
+
+<h2>USB lock</h2>
+<pre>mintuos usb-lock on        # devices plugged in NOW are allowed, every new one is blocked
+sudo usbguard list-devices # see blocked devices
+sudo usbguard allow-device 7 -p   # allow device no. 7 permanently
+mintuos usb-lock off</pre>
+<div class="note">Turn USB lock on <b>while your keyboard and mouse are plugged in</b>. If you later plug in a new keyboard, it is blocked until you allow it, so use the laptop keyboard or SSH to allow it.</div>
+
+<h2>Panic button</h2>
+<p>Start menu → <b>mintuOS Panic Button</b>, or <code>mintuos panic</code>. All networking is cut at once and the screen locks. When it is safe, log in and run <code>mintuos panic off</code>, then run <code>mintuos scan</code>.</p>
+
+<!-- ============================== 11 ============================== -->
+<div class="chapter"></div>
+<div class="kicker">Chapter 11</div>
+<h1>Pentesting &amp; forensics</h1>
+<div class="note"><b>Legal.</b> Use attack tools only on systems you own, or where you have <b>written permission</b> from the owner, for example a signed pentest scope. Unauthorised scanning or intrusion is a crime in most countries, including under the IT Act 2000 in India.</div>
+
+<h2>Where the tools are</h2>
+<p>Start menu → <b>Security</b> and <b>Forensics</b>, or run them by name in Konsole. The full list, and whether each tool installed correctly, is in <code>/usr/share/mintuos/tools-install-report.txt</code>.</p>
+<table>
+<tr><th>Area</th><th>Main tools</th></tr>
+<tr><td>Discovery &amp; scanning</td><td>nmap, masscan, dnsrecon, dnsenum, theHarvester, recon-ng, amass, subfinder, nuclei</td></tr>
+<tr><td>Web applications</td><td>Burp Suite, OWASP ZAP, sqlmap, nikto, gobuster, ffuf, feroxbuster, wfuzz, whatweb, wpscan</td></tr>
+<tr><td>Exploitation</td><td>Metasploit, searchsploit (exploit-db)</td></tr>
+<tr><td>Passwords</td><td>hashcat, John the Ripper, hydra, medusa, crunch, cewl, SecLists, wordlists</td></tr>
+<tr><td>Windows / Active Directory</td><td>impacket, NetExec, Responder, enum4linux, evil-winrm, smbclient</td></tr>
+<tr><td>Network &amp; Wi-Fi</td><td>Wireshark, tcpdump, Ettercap, bettercap, aircrack-ng, reaver, macchanger, proxychains</td></tr>
+<tr><td>Reverse engineering</td><td>Ghidra, radare2, gdb</td></tr>
+<tr><td>Forensics</td><td>Autopsy + Sleuth Kit, Guymager, dc3dd/dcfldd, ewf-tools, Volatility 3, foremost, scalpel, PhotoRec/TestDisk, bulk_extractor, binwalk, yara, ExifTool, RegRipper, steghide</td></tr>
+</table>
+<div class="tip">Tools that listen for connections (reverse shells, Responder, a phishing server) need a firewall opening: <code>mintuos firewall allow 4444/tcp</code>. Close it after the test.</div>
+
+<h2>Forensic workflow: image a suspect disk</h2>
+<ol class="steps">
+<li><b>Lock first, then connect.</b> Either boot the mintuOS USB in <b>Forensic Mode</b> (every disk in the PC stays read-only), or on a running mintuOS run <code>mintuos disk-lock on</code> and <i>then</i> plug in the evidence disk through a write blocker if you have one.</li>
+<li><b>Check it is read-only:</b> run <code>mintuos disk-lock status</code>. The evidence disk must show <b>RO = 1</b>.</li>
+<li><b>Make the image</b> onto a separate, larger disk:<pre>mintuos evidence /dev/sdb CASE-2026-014</pre>The image, a SHA-256 hash and a case log (examiner, host, start and end time, disk model and serial) are saved in <code>~/Evidence/CASE-2026-014/</code>.</li>
+<li><b>Analyse a copy</b> in <b>Autopsy</b>: New Case → Add Data Source → Disk Image → select the <code>.dd</code> file. Use Volatility 3 for RAM captures.</li>
+<li><b>Verify</b> at the end: <code>sha256sum image.dd</code> must match the hash in <code>dc3dd.log</code>.</li>
+</ol>
+
+<!-- ============================== 11b ============================== -->
+<div class="chapter"></div>
+<div class="kicker">Chapter 11b</div>
+<h1>Everything from the top security systems</h1>
+<p>mintuOS combines what each of the well-known security distributions does best, so you need only one system. This table shows where to find each one's feature in mintuOS.</p>
+<table>
+<tr><th style="width:20%">System</th><th style="width:30%">Its strength</th><th>In mintuOS</th></tr>
+<tr><td><b>Kali Linux</b></td><td>600+ pentest tools, NetHunter, live USB with encryption</td><td>About 100 core tools built in, plus Kali's "top 10" and "default" sets · <code>mintuos bundle kali-full</code> for the large ~600-tool set · <code>mintuos bundle mobile</code> for Android tools and NetHunter steps · <b>encrypted persistence</b> boot entry with <code>mintuos persistence</code></td></tr>
+<tr><td><b>Parrot OS</b></td><td>Privacy, AnonSurf, sandboxing, crypto tools, light</td><td><code>mintuos anonsurf</code> sends the whole system through Tor · <code>mintuos sandbox</code> / <code>sandbox all on</code> (firejail) · Tor Browser, OnionShare, KeePassXC, Kleopatra, zuluCrypt, mat2, BleachBit, WireGuard/OpenVPN, I2P · <code>mintuos bundle light-desktop</code> (XFCE) for older PCs</td></tr>
+<tr><td><b>BlackArch</b></td><td>3000+ tools, rolling</td><td><code>mintuos bundle blackarch</code>: the real BlackArch repository in an isolated container. Install one category or all 3000+ tools without risk to mintuOS</td></tr>
+<tr><td><b>BackBox</b></td><td>Stable, simple, network and web testing</td><td>Stable Debian base · Wireshark, Ettercap, Aircrack-ng, ZAP, Burp, nmap/Zenmap, Legion GUI · Windows-like desktop for beginners</td></tr>
+<tr><td><b>CAINE</b></td><td>Forensically sound investigation</td><td>Forensic Mode boot · runtime disk lock · <code>mintuos evidence</code> (hashed imaging and a case log) · Autopsy, Guymager, plaso timelines, RegRipper, PST/Outlook, SQLite, Windows registry and SAM tools, BitLocker (dislocker), secure wipe (nwipe), plus Debian's complete <i>forensics-all</i> set</td></tr>
+<tr><td><b>BugTraq</b></td><td>Malware analysis, fuzzing, exploit research</td><td><code>mintuos sandbox --malware</code> (no network, throw-away home) · INetSim fake internet · rizin, Ghidra, edb, capa, FLOSS, pev, ssdeep, UPX, apktool, jadx · fuzzers: AFL++, honggfuzz, radamsa, zzuf, SPIKE</td></tr>
+</table>
+
+<h2>AnonSurf: the whole system through Tor</h2>
+<pre>mintuos anonsurf start     # every app, every connection goes through Tor
+mintuos anonsurf status    # shows your Tor exit IP
+mintuos anonsurf change    # new identity (new circuits)
+mintuos anonsurf stop      # normal internet again</pre>
+<p>While it is on, IPv6 and other non-Tor traffic are <b>blocked</b>, so nothing can leak around Tor. DNS lookups also go through Tor. Your local network (printer, NAS) still works. Expect slower speeds; video calls and games will not work over Tor.</p>
+<div class="tip"><b>Privacy mode or AnonSurf?</b> <code>mintuos privacy on</code> changes your MAC and lets you send <i>chosen</i> apps through Tor (<code>mintuos anon</code>). AnonSurf forces <i>everything</i> through Tor.</div>
+
+<h2>Sandboxes and the malware lab</h2>
+<pre>mintuos sandbox firefox                 # the app can only see ~/Downloads, cannot gain root
+mintuos sandbox all on                  # browsers, mail, PDF and media apps always sandboxed
+mintuos sandbox --malware ./sample.exe  # no network, empty home, deleted on exit</pre>
+<div class="note">For real malware, use a <b>virtual machine with no network</b> (<code>mintuos bundle virtualization</code>) and run the sample there inside <code>sandbox --malware</code>. Use <code>inetsim</code> to give the sample a fake internet. Never analyse malware on a PC that holds your personal data.</div>
+
+<h2>Encrypted persistence on the live USB</h2>
+<ol class="steps">
+<li>Write the ISO to a USB stick of <b>32 GB or more</b> (Chapter 4).</li>
+<li>Boot mintuOS (Live) from it, or use any mintuOS PC, and plug the stick in. Find it with <code>lsblk</code>, for example <code>/dev/sdb</code>.</li>
+<li>Run <code>mintuos persistence /dev/sdb</code>, type <b>YES</b>, and choose a passphrase.</li>
+<li>From now on, choose <b>mintuOS Live (encrypted persistence)</b> at boot and type the passphrase. Your files, Wi-Fi passwords, settings and installed tools are kept, all encrypted. If the stick is lost, nobody can read them.</li>
+</ol>
+
+<h2>Bigger toolsets</h2>
+<table>
+<tr><th>Command</th><th>What you get</th><th>Size</th></tr>
+<tr><td><code>mintuos bundle kali-full</code></td><td>Kali's large set, ~600 tools. Tools that need Kali-only libraries are skipped so Debian stays stable</td><td>15–20 GB</td></tr>
+<tr><td><code>mintuos bundle blackarch</code></td><td>A BlackArch container. Then use <code>distrobox enter blackarch</code> and <code>sudo pacman -S blackarch-&lt;category&gt;</code>, or <code>blackarch</code> for all 3000+ tools</td><td>1 GB to 50+ GB</td></tr>
+<tr><td><code>mintuos bundle mobile</code></td><td>adb, fastboot, scrcpy, heimdall, apktool, and steps to put Kali NetHunter on a supported phone</td><td>small</td></tr>
+<tr><td><code>mintuos bundle light-desktop</code></td><td>The XFCE desktop: Parrot-style light session for older PCs</td><td>~300 MB</td></tr>
+</table>
+
+<!-- ============================== 12 ============================== -->
+<div class="chapter"></div>
+<div class="kicker">Chapter 12</div>
+<h1>Managing the Server edition</h1>
+<pre>ssh mintu@10.10.87.40           # log in from your PC
+mintuos status                  # protection + system overview
+mintuos update                  # weekly
+mintuos report                  # full report into the home folder</pre>
+<h2>Common jobs</h2>
+<table>
+<tr><th>Job</th><th>Command</th></tr>
+<tr><td>Log in with a key instead of a password (recommended)</td><td>On your PC: <code>ssh-keygen</code>, then <code>ssh-copy-id mintu@server</code>. Then, on the server, set <code>PasswordAuthentication no</code> in <code>/etc/ssh/sshd_config.d/50-mintuos.conf</code> and run <code>sudo systemctl reload ssh</code></td></tr>
+<tr><td>Fixed IP address</td><td><code>sudo nmtui</code> → Edit a connection</td></tr>
+<tr><td>Open a port for a service</td><td><code>mintuos firewall allow 443/tcp</code></td></tr>
+<tr><td>Run an app in Docker</td><td><code>docker run -d --name web -p 8080:80 nginx</code>, or <code>docker compose up -d</code> in a project folder</td></tr>
+<tr><td>Web admin panel (Cockpit)</td><td><code>mintuos bundle server-tools</code>, then open <code>https://&lt;server-ip&gt;:9090</code></td></tr>
+<tr><td>See banned attackers</td><td><code>sudo fail2ban-client status sshd</code></td></tr>
+<tr><td>Who logged in</td><td><code>last -n 20</code>; <code>sudo journalctl -u ssh --since today</code></td></tr>
+<tr><td>Monitoring</td><td>Prometheus node exporter is on port 9100. Allow it only from your monitoring server: <code>sudo ufw allow from 10.10.87.21 to any port 9100</code></td></tr>
+</table>
+<div class="note"><b>Docker and the firewall:</b> ports published with <code>-p</code> bypass ufw. To keep a container internal, publish it on localhost only (<code>-p 127.0.0.1:8080:80</code>), or put a reverse proxy such as nginx in front of it.</div>
+
+<!-- ============================== 13 ============================== -->
+<h2 style="margin-top:22px">13 · Troubleshooting</h2>
+<table>
+<tr><th>Problem</th><th>Fix</th></tr>
+<tr><td>USB stick does not boot</td><td>Rewrite it with Etcher or Rufus in <b>DD mode</b>. In the BIOS, enable USB boot. For Secure Boot errors, update the BIOS or switch Secure Boot off temporarily</td></tr>
+<tr><td>Black screen after boot (NVIDIA)</td><td>Choose <i>fail-safe mode</i> in the boot menu. After installing, run <code>sudo apt install nvidia-driver</code> and reboot</td></tr>
+<tr><td>No Wi-Fi</td><td>Connect by cable, then run <code>mintuos update</code>. Check <code>lspci -k</code> / <code>lsusb</code> for the chip; most firmware is already included</td></tr>
+<tr><td>Something broke after an update</td><td><code>mintuos snapshot restore</code>, or boot the USB → Timeshift → Restore</td></tr>
+<tr><td>A new USB device does nothing</td><td>USB lock is on: run <code>sudo usbguard list-devices</code>, then <code>sudo usbguard allow-device &lt;id&gt; -p</code></td></tr>
+<tr><td>A USB disk mounts read-only</td><td>Disk lock is on: run <code>mintuos disk-lock off</code>, then <code>sudo blockdev --setrw /dev/sdX</code></td></tr>
+<tr><td>A pentest tool is missing</td><td>Check the tools report. Try <code>sudo apt install &lt;tool&gt;</code>; Kali-only tools can lag behind Debian</td></tr>
+<tr><td>A program says "permission denied" on a network port or file</td><td>AppArmor or the firewall: check <code>sudo journalctl -k | grep -i apparmor</code> and <code>mintuos firewall status</code></td></tr>
+<tr><td>Forgot the user password</td><td>Boot the USB → Live → <code>sudo mount /dev/&lt;root&gt; /mnt</code> → <code>sudo chroot /mnt passwd &lt;user&gt;</code>. If the disk is encrypted, you need the disk passphrase</td></tr>
+</table>
+
+<!-- ============================== 14 ============================== -->
+<div class="chapter"></div>
+<div class="kicker">Chapter 14</div>
+<h1>Quick reference card</h1>
+<table class="qr">
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td>mintuos</td><td>Open the Control Center menu</td></tr>
+<tr><td>mintuos status</td><td>Protection and system overview</td></tr>
+<tr><td>mintuos update</td><td>Snapshot, then update the system and apps</td></tr>
+<tr><td>mintuos scan</td><td>Viruses, rootkits, hardening score, open ports, with a report</td></tr>
+<tr><td>mintuos snapshot create | list | restore</td><td>System snapshots (undo)</td></tr>
+<tr><td>mintuos firewall on | off | status | allow P | deny P</td><td>Firewall</td></tr>
+<tr><td>mintuos privacy on | off</td><td>Random MAC + Tor</td></tr>
+<tr><td>mintuos anon &lt;program&gt;</td><td>Run a program through Tor</td></tr>
+<tr><td>mintuos anonsurf start | stop | change | status</td><td>Whole system through Tor, no leaks</td></tr>
+<tr><td>mintuos sandbox [--malware] &lt;program&gt;</td><td>Run a program locked in a sandbox / malware lab</td></tr>
+<tr><td>mintuos persistence /dev/sdX</td><td>Encrypted persistence on the live USB</td></tr>
+<tr><td>mintuos usb-lock on | off | status</td><td>Block unknown USB devices</td></tr>
+<tr><td>mintuos disk-lock on | off | status</td><td>Read-only disks for forensics</td></tr>
+<tr><td>mintuos evidence /dev/sdX CASE</td><td>Verified forensic image + case log</td></tr>
+<tr><td>mintuos bundle list | &lt;name&gt;</td><td>windows · android · gaming · dev · virtualization · creative · office-extra · server-tools · light-desktop · kali-full · blackarch · mobile</td></tr>
+<tr><td>mintuos panic [off]</td><td>Cut all networking + lock the screen</td></tr>
+<tr><td>mintuos report</td><td>Save a system report to your home folder</td></tr>
+</table>
+<table class="qr">
+<tr><th>Also good to know</th><th></th></tr>
+<tr><td>sudo apt install &lt;pkg&gt;</td><td>Install a Debian package</td></tr>
+<tr><td>flatpak install flathub &lt;app&gt;</td><td>Install a Flathub app</td></tr>
+<tr><td>sudo systemctl status &lt;svc&gt;</td><td>Is a service running?</td></tr>
+<tr><td>journalctl -p warning -b</td><td>Warnings since the last boot</td></tr>
+<tr><td>ip -br a · nmtui</td><td>Show IP addresses · change the network</td></tr>
+<tr><td>htop · df -h · free -h</td><td>CPU/processes · disk · memory</td></tr>
+</table>
+<div class="tip" style="margin-top:14px"><b>Live session login:</b> user <code>mintu</code>, password <code>live</code>. <b>Build:</b> <code>sudo ./build.sh desktop|server|all</code> in the mintuOS folder. The ISO appears in <code>mintuOS\out\</code>.</div>
+</body>
+</html>

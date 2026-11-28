@@ -1,0 +1,8 @@
+#!/bin/sh
+# First login per user: mintuOS wallpaper + Windows-like Breeze Twilight look
+MARK="$HOME/.config/mintuos-firstlogin-done"
+[ -e "$MARK" ] && exit 0
+sleep 4
+command -v plasma-apply-lookandfeel   >/dev/null && plasma-apply-lookandfeel -a org.kde.breezetwilight.desktop
+command -v plasma-apply-wallpaperimage >/dev/null && plasma-apply-wallpaperimage /usr/share/mintuos/wallpaper.png
+mkdir -p "$HOME/.config" && touch "$MARK"

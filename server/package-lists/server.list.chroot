@@ -1,0 +1,13 @@
+# Headless server
+openssh-server
+nftables
+chrony
+docker.io
+docker-compose
+prometheus-node-exporter
+sysstat
+iotop
+iftop
+ncdu
+lsof
+smartmontools

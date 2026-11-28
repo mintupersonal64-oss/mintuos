@@ -1,0 +1,57 @@
+#!/bin/bash
+# Rename ISO boot menu entries and add extra entries, each a copy of the first
+# "Live" entry with extra kernel parameters:
+#   Forensic Mode          - every disk forced read-only, never auto-mounted
+#   Encrypted persistence  - keeps files/settings on a LUKS partition of the USB
+#                            (create it with: mintuos persistence /dev/sdX)
+set -e
+[ -d boot ] || [ -d isolinux ] || cd binary
+
+# --- Names ---
+for f in boot/grub/*.cfg isolinux/*.cfg; do
+  [ -f "$f" ] || continue
+  sed -i -e 's/Live system/mintuOS Live/g' -e 's/Debian GNU\/Linux/mintuOS/g' "$f"
+done
+
+# add_grub <title> <hotkey> <params>: copy the first menuentry after itself
+add_grub() {
+  local G=boot/grub/grub.cfg
+  [ -f "$G" ] || return 0
+  grep -qF "$1" "$G" && return 0
+  awk -v T="$1" -v K="$2" -v P="$3" '
+    { print }
+    !done && /^[ \t]*menuentry/ { inblk=1; blk="" }
+    inblk {
+      line=$0
+      if (line ~ /^[ \t]*menuentry/) sub(/"[^"]*"/, "\"" T "\"", line)
+      if (line ~ /^[ \t]*linux[ \t]/) line=line " " P
+      gsub(/--hotkey=[a-z]/, "--hotkey=" K, line)
+      blk=blk line "\n"
+      if ($0 ~ /^[ \t]*}[ \t]*$/) { printf "%s", blk; inblk=0; done=1 }
+    }' "$G" > "$G.new" && mv "$G.new" "$G"
+}
+
+# add_isolinux <label-id> <menu label> <params>
+add_isolinux() {
+  local L=isolinux/live.cfg
+  [ -f "$L" ] || return 0
+  grep -q "label $1\$" "$L" && return 0
+  awk -v ID="$1" -v T="$2" -v P="$3" '
+    { print }
+    !done && /^label/ { inblk=1; blk="label " ID "\n"; next }
+    inblk {
+      if ($0 ~ /^[ \t]*$/ || $0 ~ /^label/) { printf "\n%s\n", blk; inblk=0; done=1; next }
+      line=$0
+      if (line ~ /menu label/)   line="\tmenu label " T
+      if (line ~ /menu default/) next
+      if (line ~ /^[ \t]*append/) line=line " " P
+      blk=blk line "\n"
+    }
+    END { if (inblk) printf "\n%s", blk }' "$L" > "$L.new" && mv "$L.new" "$L"
+}
+
+# Added in reverse order: each copy lands right after the first entry
+add_grub     "mintuOS Live (encrypted persistence)"        p "persistence persistence-encryption=luks"
+add_isolinux mintuos-persist "mintuOS Live (encrypted ^persistence)" "persistence persistence-encryption=luks"
+add_grub     "mintuOS Forensic Mode (all disks read-only)" f "forensic noswap"
+add_isolinux mintuos-forensic "mintuOS ^Forensic Mode (all disks read-only)" "forensic noswap"

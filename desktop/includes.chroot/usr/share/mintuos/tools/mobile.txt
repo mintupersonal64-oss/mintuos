@@ -1,0 +1,6 @@
+# Mobile / Android testing (NetHunter-style, from the PC side)
+adb
+fastboot
+heimdall-flash
+scrcpy
+android-sdk-platform-tools-common

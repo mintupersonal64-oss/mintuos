@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=mintuOS Control Center
+Comment=Security status, updates, privacy, USB lock, forensics and app bundles
+Exec=konsole --hide-menubar -e /usr/local/bin/mintuos menu
+Icon=/usr/share/mintuos/logo.png
+Terminal=false
+Categories=System;Settings;Security;
+Keywords=security;update;firewall;privacy;forensic;

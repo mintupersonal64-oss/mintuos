@@ -1,0 +1,13 @@
+# mintuOS disk lock
+#  - Forensic Mode boot ("forensic" on the kernel command line): every disk read-only
+#  - "mintuos disk-lock on" at runtime: newly plugged disks read-only
+# Locked disks are also hidden from desktop auto-mount.
+SUBSYSTEM!="block", GOTO="mintuos_forensic_end"
+KERNEL=="loop*|ram*|zram*|sr*|dm-*", GOTO="mintuos_forensic_end"
+IMPORT{cmdline}="forensic"
+ENV{forensic}=="1", ACTION=="add|change", GOTO="mintuos_forensic_apply"
+TEST=="/run/mintuos-disklock", ACTION=="add", GOTO="mintuos_forensic_apply"
+GOTO="mintuos_forensic_end"
+LABEL="mintuos_forensic_apply"
+RUN+="/usr/sbin/blockdev --setro /dev/%k", ENV{UDISKS_IGNORE}="1", ENV{UDISKS_AUTO}="0"
+LABEL="mintuos_forensic_end"

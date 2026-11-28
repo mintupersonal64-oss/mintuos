@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=mintuOS Panic Button
+Comment=Cut all networking and lock the screen immediately
+Exec=pkexec /usr/local/bin/mintuos panic
+Icon=security-low
+Terminal=false
+Categories=System;Security;

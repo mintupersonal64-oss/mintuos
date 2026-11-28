@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=mintuOS first login setup
+Exec=/usr/local/bin/mintuos-firstlogin
+OnlyShowIn=KDE;
+NoDisplay=true
+X-KDE-autostart-phase=2

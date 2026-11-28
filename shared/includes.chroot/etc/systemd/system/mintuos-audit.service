@@ -1,0 +1,8 @@
+[Unit]
+Description=mintuOS weekly security audit (Lynis)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/lynis audit system --cronjob --quiet --logfile /var/log/mintuos-audit.log
+Nice=19
+IOSchedulingClass=idle

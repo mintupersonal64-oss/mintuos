@@ -1,0 +1,50 @@
+#!/bin/sh
+# mintuOS security hardening (both editions)
+set -e
+EDITION="$(cat /etc/mintuos-edition 2>/dev/null || echo desktop)"
+
+# Firewall: deny incoming, allow outgoing. ufw is inactive inside the chroot,
+# so rules are only written to files here and applied on first boot.
+sed -i 's/^DEFAULT_INPUT_POLICY=.*/DEFAULT_INPUT_POLICY="DROP"/'   /etc/default/ufw
+sed -i 's/^DEFAULT_OUTPUT_POLICY=.*/DEFAULT_OUTPUT_POLICY="ACCEPT"/' /etc/default/ufw
+if [ "$EDITION" = server ]; then
+  ufw allow 22/tcp comment 'SSH' || true
+fi
+sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
+
+# Automatic security updates
+cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+EOF
+
+for svc in ufw fail2ban auditd apparmor unattended-upgrades clamav-freshclam mintuos-audit.timer; do
+  systemctl enable "$svc" 2>/dev/null || true
+done
+
+# Tor ports used by "mintuos anonsurf" (system-wide Tor routing); harmless when unused
+if [ -f /etc/tor/torrc ] && ! grep -q 'mintuos-anonsurf' /etc/tor/torrc; then
+  cat >> /etc/tor/torrc <<'EOF'
+
+# --- mintuos-anonsurf ---
+VirtualAddrNetworkIPv4 10.192.0.0/10
+AutomapHostsOnResolve 1
+TransPort 127.0.0.1:9040 IsolateClientAddr IsolateClientProtocol IsolateDestAddr IsolateDestPort
+DNSPort 127.0.0.1:5353
+ControlPort 127.0.0.1:9051
+CookieAuthentication 1
+EOF
+fi
+
+# Off until the user turns them on with "mintuos privacy on" / "mintuos usb-lock on"
+# (usbguard with no policy would block the keyboard)
+for svc in tor usbguard; do
+  systemctl disable "$svc" 2>/dev/null || true
+done
+
+# Root account locked; admins use sudo
+passwd -l root || true
+
+# Restrictive default umask for new files
+sed -i 's/^UMASK\s.*/UMASK\t\t027/' /etc/login.defs || true

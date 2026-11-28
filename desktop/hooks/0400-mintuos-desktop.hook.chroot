@@ -1,0 +1,48 @@
+#!/bin/sh
+# Windows-style desktop look, login screen and installer branding
+set -e
+D=/usr/share/mintuos
+
+# Login screen (SDDM Breeze with mintuOS wallpaper)
+mkdir -p /etc/sddm.conf.d
+printf '[Theme]\nCurrent=breeze\n' > /etc/sddm.conf.d/10-mintuos.conf
+if [ -d /usr/share/sddm/themes/breeze ]; then
+  printf '[General]\nbackground=%s/wallpaper.png\n' "$D" > /usr/share/sddm/themes/breeze/theme.conf.user
+fi
+
+# Wallpaper also available in the Plasma wallpaper picker
+mkdir -p /usr/share/wallpapers/mintuOS/contents/images
+cp "$D/wallpaper.png"    /usr/share/wallpapers/mintuOS/contents/images/1920x1080.png
+cp "$D/wallpaper-4k.png" /usr/share/wallpapers/mintuOS/contents/images/3840x2160.png
+cat > /usr/share/wallpapers/mintuOS/metadata.json <<'EOF'
+{ "KPlugin": { "Id": "mintuOS", "Name": "mintuOS", "License": "CC-BY-SA-4.0" } }
+EOF
+
+# Calamares installer branding
+if [ -d /etc/calamares/branding/debian ]; then
+  rm -rf /etc/calamares/branding/mintuos
+  cp -a /etc/calamares/branding/debian /etc/calamares/branding/mintuos
+  B=/etc/calamares/branding/mintuos/branding.desc
+  cp "$D/logo.png" /etc/calamares/branding/mintuos/mintuos-logo.png
+  sed -i \
+    -e 's/^componentName:.*/componentName:  mintuos/' \
+    -e 's/^\(\s*\)productName:.*/\1productName:         "mintuOS"/' \
+    -e 's/^\(\s*\)shortProductName:.*/\1shortProductName:    "mintuOS"/' \
+    -e 's/^\(\s*\)versionedName:.*/\1versionedName:       "mintuOS 1.0"/' \
+    -e 's/^\(\s*\)shortVersionedName:.*/\1shortVersionedName:  "mintuOS 1.0"/' \
+    -e 's/^\(\s*\)bootloaderEntryName:.*/\1bootloaderEntryName: "mintuOS"/' \
+    -e 's/^\(\s*\)productLogo:.*/\1productLogo:         "mintuos-logo.png"/' \
+    -e 's/^\(\s*\)productIcon:.*/\1productIcon:         "mintuos-logo.png"/' \
+    "$B"
+  sed -i 's/^branding:.*/branding: mintuos/' /etc/calamares/settings.conf || true
+fi
+for f in /usr/share/applications/install-debian.desktop /etc/skel/Desktop/install-debian.desktop; do
+  [ -f "$f" ] && sed -i -e 's/^Name=.*/Name=Install mintuOS/' -e 's/Debian/mintuOS/g' "$f"
+done
+
+# Boot splash on installed system
+grep -q 'splash' /etc/default/grub 2>/dev/null || \
+  echo 'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"' >> /etc/default/grub.d/mintuos.cfg
+
+# Flathub so users can install any desktop app from Discover
+flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true

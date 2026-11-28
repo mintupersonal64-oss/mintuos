@@ -1,0 +1,49 @@
+#!/bin/sh
+# mintuOS branding: os-release, issue/motd, logo + wallpaper PNGs, boot splash
+set -e
+
+EDITION="$(cat /etc/mintuos-edition 2>/dev/null || echo desktop)"
+
+# --- os-release (diverted so base-files upgrades keep mintuOS name) ---
+if ! dpkg-divert --list /usr/lib/os-release | grep -q mintuos; then
+  dpkg-divert --package mintuos --rename --divert /usr/lib/os-release.debian --add /usr/lib/os-release
+fi
+cat > /usr/lib/os-release <<EOF
+PRETTY_NAME="mintuOS 1.0 ${EDITION}"
+NAME="mintuOS"
+VERSION_ID="1.0"
+VERSION="1.0 (trixie base)"
+VERSION_CODENAME=trixie
+ID=mintuos
+ID_LIKE=debian
+VARIANT="${EDITION}"
+VARIANT_ID=${EDITION}
+EOF
+ln -sf ../usr/lib/os-release /etc/os-release
+
+printf 'mintuOS 1.0 %s \\n \\l\n\n' "$EDITION" > /etc/issue
+printf 'mintuOS 1.0 %s\n' "$EDITION" > /etc/issue.net
+cat > /etc/motd <<'EOF'
+
+  mintuOS - secure by default
+  Firewall (ufw), AppArmor, fail2ban, auditd and auto security updates are on.
+  Run 'sudo lynis audit system' for a security report.
+
+EOF
+
+# --- Render SVG artwork to PNG ---
+D=/usr/share/mintuos
+if command -v rsvg-convert >/dev/null; then
+  rsvg-convert -w 256  -h 256  "$D/logo.svg"      -o "$D/logo.png"
+  rsvg-convert -w 128  -h 128  "$D/logo.svg"      -o "$D/logo-128.png"
+  rsvg-convert -w 1920 -h 1080 "$D/wallpaper.svg" -o "$D/wallpaper.png"
+  rsvg-convert -w 3840 -h 2160 "$D/wallpaper.svg" -o "$D/wallpaper-4k.png"
+fi
+
+# --- Boot splash (desktop has plymouth) ---
+if [ -d /usr/share/plymouth/themes/spinner ] && [ -f "$D/logo-128.png" ]; then
+  cp "$D/logo-128.png" /usr/share/plymouth/themes/spinner/watermark.png
+  plymouth-set-default-theme spinner || true
+fi
+
+update-initramfs -u -k all || true

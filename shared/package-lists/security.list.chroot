@@ -1,0 +1,18 @@
+# Defense / hardening (both editions)
+ufw
+fail2ban
+apparmor
+apparmor-utils
+apparmor-profiles
+apparmor-profiles-extra
+auditd
+unattended-upgrades
+apt-listchanges
+needrestart
+debsums
+lynis
+rkhunter
+chkrootkit
+clamav
+clamav-freshclam
+aide

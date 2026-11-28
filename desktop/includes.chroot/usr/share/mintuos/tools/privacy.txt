@@ -1,0 +1,18 @@
+# Parrot-style privacy, anonymity, sandboxing and cryptography
+firejail
+firetools
+torbrowser-launcher
+onionshare
+mat2
+bleachbit
+keepassxc
+kleopatra
+zulucrypt-gui
+age
+secure-delete
+wireguard-tools
+openvpn
+network-manager-openvpn
+dnscrypt-proxy
+i2pd
+steghide

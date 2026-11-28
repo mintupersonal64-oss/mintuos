@@ -1,0 +1,46 @@
+#!/bin/bash
+# Install pentest + forensics tools. Debian packages are preferred; the Kali
+# repo is added at LOW priority so it only supplies tools Debian lacks
+# (metasploit, burpsuite, ...) and never replaces the stable base system.
+set -u
+export DEBIAN_FRONTEND=noninteractive
+REPORT=/usr/share/mintuos/tools-install-report.txt
+: > "$REPORT"
+
+# Kali repository (pinned low)
+if wget -qO /usr/share/keyrings/kali-archive-keyring.gpg https://archive.kali.org/archive-keyring.gpg; then
+  echo "deb [signed-by=/usr/share/keyrings/kali-archive-keyring.gpg] http://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware" \
+    > /etc/apt/sources.list.d/kali.list
+  cat > /etc/apt/preferences.d/50-kali-low-priority <<'EOF'
+Package: *
+Pin: release o=Kali
+Pin-Priority: 100
+EOF
+else
+  echo "WARN: could not fetch Kali key - Kali-only tools will be skipped" | tee -a "$REPORT"
+fi
+apt-get update || true
+
+# Answer install-time questions in advance
+debconf-set-selections <<'EOF'
+wireshark-common wireshark-common/install-setuid boolean true
+macchanger macchanger/automatically_run boolean false
+EOF
+
+ok=0; fail=0
+for list in /usr/share/mintuos/tools/*.txt; do
+  grep -vE '^\s*(#|$)' "$list" | while read -r pkg; do
+    if apt-get install -y "$pkg" >/tmp/apt-$$.log 2>&1; then
+      echo "OK    $pkg" >> "$REPORT"
+    else
+      echo "FAIL  $pkg   ($(tail -n1 /tmp/apt-$$.log))" >> "$REPORT"
+    fi
+  done
+done
+rm -f /tmp/apt-$$.log
+apt-get clean
+
+echo "--- tool install summary ---"
+grep -c '^OK' "$REPORT" | sed 's/^/installed: /'
+grep '^FAIL' "$REPORT" || echo "no failures"
+exit 0

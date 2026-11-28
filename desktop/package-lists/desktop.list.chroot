@@ -1,0 +1,65 @@
+# Windows-like KDE Plasma desktop
+kde-plasma-desktop
+sddm
+plasma-nm
+plasma-pa
+kscreen
+konsole
+dolphin
+kate
+ark
+okular
+gwenview
+spectacle
+partitionmanager
+plymouth
+plymouth-themes
+firefox-esr
+libreoffice
+vlc
+# "Install anything": apt + Flatpak app store
+plasma-discover
+plasma-discover-backend-flatpak
+flatpak
+synaptic
+thunderbird
+kcalc
+kfind
+filelight
+kwalletmanager
+plasma-systemmonitor
+ksystemlog
+krdc
+krfb
+# Phone link (like Windows Phone Link)
+kdeconnect
+# Printers, scanners, Bluetooth
+cups
+print-manager
+system-config-printer
+printer-driver-gutenprint
+hplip
+sane-utils
+skanlite
+bluez
+bluedevil
+# Media codecs and fonts
+gstreamer1.0-plugins-good
+gstreamer1.0-plugins-bad
+gstreamer1.0-plugins-ugly
+gstreamer1.0-libav
+ffmpeg
+fonts-noto
+fonts-noto-color-emoji
+# Laptop: power profiles, fingerprint login, accessibility
+power-profiles-daemon
+fprintd
+libpam-fprintd
+orca
+# Containers and cloud drives
+podman
+rclone
+# Graphical installer
+calamares
+calamares-settings-debian
+gparted
